@@ -436,6 +436,23 @@ class InventoryViewSetTests(APITestCase):
             Product.objects.filter(sku='FORGED-BUSINESS').exists(),
         )
 
+    def test_product_api_rejects_client_supplied_stock_quantity(self):
+        response = self.client.post(
+            self.product_url,
+            {
+                'name': 'Client Quantity Product',
+                'sku': 'CLIENT-QUANTITY',
+                'quantity_on_hand': '10.000',
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('quantity_on_hand', response.data)
+        self.assertFalse(
+            Product.objects.filter(sku='CLIENT-QUANTITY').exists(),
+        )
+
     def test_admin_can_archive_category_without_deleting_it(self):
         self.client.force_authenticate(user=self.admin)
 
