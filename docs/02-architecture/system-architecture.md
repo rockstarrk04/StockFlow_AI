@@ -36,17 +36,16 @@ The browser is an untrusted client. Every protected read and write is authorized
 
 ## Planned backend modules
 
-The backend may be divided into Django apps such as:
+The Django backend is scaffolded as a set of business-focused apps:
 
 - `accounts`: users, authentication, and roles.
-- `businesses`: business records and user membership.
 - `inventory`: products, categories, and stock movements.
 - `suppliers` and `customers`: business contacts.
-- `orders` or `transactions`: purchases, sales, and their line items.
+- `orders`: purchases, sales, and their line items.
 - `analytics`: reports and dashboard summaries.
 - `ai_assistant`: later, read-only AI explanations.
 
-These are logical boundaries, not a requirement to create every app before its feature is needed. The final names and ownership should be checked against the data model during implementation.
+These apps currently provide project structure only; their models, APIs, and business logic remain to be implemented. Business records and memberships still need an app boundary to be decided during implementation.
 
 ## Request flow
 

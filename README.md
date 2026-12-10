@@ -4,7 +4,7 @@ StockFlow AI is a planned inventory and business operations platform for small b
 
 ## Status
 
-**Planning phase.** Requirements, architecture, and the conceptual data model are being prepared before implementation. The features below describe the intended MVP; they are not yet implemented.
+**Backend scaffolding phase.** A Django project and the `accounts`, `inventory`, `suppliers`, `customers`, `orders`, `analytics`, and `ai_assistant` apps are in place. The features below describe the intended MVP; they are not yet implemented.
 
 ## Who it is for
 
@@ -40,6 +40,6 @@ The backend is planned as a modular monolith: one Django application organized i
 
 ## Getting started
 
-The application code and development environment have not been set up yet, so there are no verified run or installation commands at this stage. Local setup instructions will be added when the backend, frontend, and database configuration are implemented.
+The Django project and app scaffolds exist, but local setup and database configuration have not been verified. There are no verified run or installation commands yet; local setup instructions will be added as the backend, frontend, and database configuration are implemented.
 
 Never commit passwords, database credentials, API keys, or other secrets to this repository.
