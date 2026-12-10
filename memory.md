@@ -4,15 +4,20 @@ This file is a concise handoff for future project sessions. Detailed requirement
 
 ## Current task
 
-- **Completed:** Cross-checked the README and all six project documents; aligned this handoff with the current app scaffolding and verified Django system check.
+- **Completed:** Created initial Django models and migrations for StockFlow's business, membership, inventory, contacts, purchases, sales, and stock movements. Added focused model tests and updated the README, architecture overview, database design, and this handoff. Those focused tests used in-memory SQLite. A later local connection check confirmed PostgreSQL connectivity, but the PostgreSQL-backed model test suite remains unrun.
+- **Completed:** Verified the configured local PostgreSQL connection using Django's `check --database default` and a read-only `SELECT 1`. Documented the repeatable check in the README; this does not verify a complete local application run or PostgreSQL-backed model tests.
+- **Previously completed:** Configured Django's secret key, debug flag, allowed hosts, and existing database settings through environment configuration; documented setup/security behavior and verified parsing plus Django's system check.
 - **Ongoing practice:** At task start, record the work in progress here. At completion, update this handoff with verified code/doc changes, checks, and remaining work. Keep it consistent with every project document, but use the detailed documents as the source of truth rather than duplicating them.
 
 ## Current state
 
-- The project has Django project scaffolding and seven empty business-focused apps (`accounts`, `inventory`, `suppliers`, `customers`, `orders`, `analytics`, `ai_assistant`). Their business features are not yet implemented.
+- The project has seven business-focused Django apps. Initial models exist in `accounts` (`Business`, `BusinessMembership` linked to Django's built-in User), `inventory` (`Category`, `Product`, `StockMovement`), `suppliers`, `customers`, and `orders` (`Purchase`, `PurchaseItem`, `Sale`, `SaleItem`). `analytics` and `ai_assistant` remain scaffolds.
+- Initial migrations and database constraints cover membership uniqueness/role, business-scoped SKU uniqueness, nonnegative product stock/reorder level, positive transaction quantities, nonnegative prices, and the stock-movement source/sign rule. Product quantity is stored and movements link to purchase/sale line items.
+- Model `clean()` methods validate cross-business references, but Django `save()` does not call `full_clean()` automatically. Future API/service code must invoke validation or provide equivalent enforcement. Transaction workflows, atomic stock synchronization, authorization, APIs, and reports are not implemented.
 - Planned stack: React frontend, Django REST Framework backend, PostgreSQL database.
 - Planned backend style: modular monolith, organized around business responsibilities.
-- The Django system check (`manage.py check`) has passed. PostgreSQL connectivity, application features, and the local development workflow have not been verified; no verified run instructions exist yet.
+- Django loads `SECRET_KEY` (required), `DEBUG` (strict `true`/`false`, default `false`), `ALLOWED_HOSTS` (comma-separated), and database settings from environment variables, including `backend/.env`. `backend/.env.example` provides placeholders; the actual local `.env` is ignored by Git.
+- Django's system check passed with environment overrides. Environment parsing was verified for true/false values, comma-separated hosts, invalid `DEBUG`, and a missing `SECRET_KEY`. The configured local PostgreSQL connection passed `check --database default` and a read-only `SELECT 1`; a complete local run workflow and PostgreSQL-backed model test suite have not been verified.
 
 ## Product purpose and users
 
@@ -45,7 +50,7 @@ Roles belong to a user's `BusinessMembership`, not globally to the User. A perso
 
 Browser/React sends HTTPS JSON requests to Django REST Framework. The backend authenticates the user, checks membership and role permissions, validates input, applies business rules, and uses the Django ORM to read/write PostgreSQL. The browser is untrusted; authorization, business rules, and data isolation are enforced by the backend.
 
-Scaffolded Django responsibilities: accounts, inventory, suppliers, customers, orders, analytics, and the later AI assistant. Business/membership ownership remains undecided. The apps currently contain only Django scaffold files; business features are not implemented.
+The initial model layer is implemented across accounts, inventory, suppliers, customers, and orders. Business and membership models are assigned to `accounts`; analytics and the later AI assistant remain scaffolds. APIs and business workflows are not implemented.
 
 ## Conceptual data model
 
@@ -56,9 +61,9 @@ Business, User, BusinessMembership, Category, Product, Supplier, Customer, Purch
 - Product belongs to one Business and optionally one Category. SKU is unique within a Business.
 - Purchase has one or more PurchaseItems; Sale has one or more SaleItems. Each item refers to one Product.
 - Any product on a transaction item must belong to the same Business as the transaction.
-- A StockMovement belongs to a Business and Product and must be attributable to its purchase or sale source. The exact source-link schema is undecided.
+- A StockMovement belongs to a Business and Product and references exactly one purchase or sale line item. Purchase deltas are positive and sale deltas negative.
 
-The ER diagram is conceptual, not an implemented schema. The stock strategy is also open: current quantity may be stored on Product and updated atomically with movements, or derived from the movement ledger.
+The ER diagram is conceptual and does not show every implemented field or constraint. Current quantity is stored on Product alongside the movement ledger; future transaction services must update both atomically.
 
 ## Non-negotiable business and security rules
 
@@ -92,8 +97,9 @@ The docs define planned checks only. Do not claim features pass until code and t
 - Archive/restore behavior for records referenced by transactions.
 - Reporting periods and currency.
 - Returns, cancellations, damaged stock, and manual stock adjustments.
-- Exact database representation linking a StockMovement to its purchase/sale item.
-- Whether stock is stored directly or derived from the ledger.
+- Whether three decimal places are sufficient for quantities and which unit-of-measure rules apply.
+- Currency rules for monetary fields, which currently use two decimal places without a currency field.
+- Whether cross-business validation should later be reinforced with database-specific constraints or triggers.
 - Supported responsive viewport sizes and numeric performance/availability targets. Performance targets are intentionally deferred until expected usage and deployment are known.
 
 Do not silently resolve these during coding. Raise a concise decision request when one blocks the current task.
@@ -105,7 +111,7 @@ Do not silently resolve these during coding. Raise a concise decision request wh
 - `docs/01-requirements/functional-requirements.md`: MVP feature boundary, role matrix, FR-01 to FR-26, acceptance checks.
 - `docs/01-requirements/non-functional-requirements.md`: quality/security requirements and suggested verification.
 - `docs/02-architecture/system-architecture.md`: modular monolith, Mermaid request-flow diagram, boundaries, and deployment direction.
-- `docs/03-database-design/database-design.md`: conceptual entities, Mermaid ER diagram, relationships, invariants, and open schema decisions.
+- `docs/03-database-design/database-design.md`: initial Django model mapping, conceptual ER diagram, relationships, implemented constraints, limitations, and remaining schema decisions.
 - `docs/04-learning-journal/day-01.md`: historical Day 1 planning journal; its statement that no application code existed predates the current app scaffolding.
 
 ## Working style for AI-assisted sessions

@@ -36,16 +36,16 @@ The browser is an untrusted client. Every protected read and write is authorized
 
 ## Planned backend modules
 
-The Django backend is scaffolded as a set of business-focused apps:
+The Django backend is organized as a set of business-focused apps. Initial data models are implemented for the core MVP records:
 
-- `accounts`: users, authentication, and roles.
+- `accounts`: businesses and business memberships linked to Django's built-in user model; authentication flows are not implemented.
 - `inventory`: products, categories, and stock movements.
-- `suppliers` and `customers`: business contacts.
+- `suppliers` and `customers`: business-scoped contact records.
 - `orders`: purchases, sales, and their line items.
 - `analytics`: reports and dashboard summaries.
 - `ai_assistant`: later, read-only AI explanations.
 
-These apps currently provide project structure only; their models, APIs, and business logic remain to be implemented. Business records and memberships still need an app boundary to be decided during implementation.
+The `analytics` and `ai_assistant` apps remain scaffolds without persistent models. APIs, authorization, transaction services, stock updates, and reporting logic remain to be implemented. Business and membership models are assigned to `accounts`.
 
 ## Request flow
 
@@ -62,7 +62,7 @@ These apps currently provide project structure only; their models, APIs, and bus
 - The browser and its submitted data are untrusted.
 - The backend is responsible for validation, authorization, and all inventory decisions.
 - Every business-owned query and mutation must be scoped to the authorized business.
-- Secrets are supplied through environment-specific configuration and are not embedded in frontend code or committed files.
+- Django reads its secret key, debug flag, allowed hosts, and database connection values from environment-specific configuration (`backend/.env` locally, deployment environment variables in hosted environments). The local `.env` is ignored by Git; only a placeholder template is committed.
 - The future AI integration is a backend client with limited, authorized context. It is read-only and cannot directly change business records.
 - AI-provider calls, Redis/Celery, and Kubernetes are not part of the core MVP request path.
 

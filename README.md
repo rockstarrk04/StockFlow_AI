@@ -4,7 +4,7 @@ StockFlow AI is a planned inventory and business operations platform for small b
 
 ## Status
 
-**Backend scaffolding phase.** A Django project and the `accounts`, `inventory`, `suppliers`, `customers`, `orders`, `analytics`, and `ai_assistant` apps are in place. The features below describe the intended MVP; they are not yet implemented.
+**Initial data-model phase complete.** The Django project now has models for businesses and memberships, inventory, suppliers, customers, purchases, sales, and stock movements. API endpoints and the business workflows that create transactions and update stock are still to be implemented; the features below describe the intended MVP, not completed functionality.
 
 ## Who it is for
 
@@ -40,6 +40,37 @@ The backend is planned as a modular monolith: one Django application organized i
 
 ## Getting started
 
-The Django project and app scaffolds exist, but local setup and database configuration have not been verified. There are no verified run or installation commands yet; local setup instructions will be added as the backend, frontend, and database configuration are implemented.
+### Configure environment variables
+
+Django reads environment variables from `backend/.env`. From the repository root, copy the example file the first time you set up the project:
+
+```powershell
+Copy-Item backend\.env.example backend\.env
+```
+
+If `backend/.env` already exists, do not overwrite it; add any missing settings to that file instead.
+
+Set `SECRET_KEY` to a unique generated value. For example, run this from the `backend` directory and copy the output into `backend/.env`:
+
+```powershell
+python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+```
+
+Set the database variables to match your local PostgreSQL configuration. `DEBUG` accepts only `true` or `false` (the example enables it for local development), and `ALLOWED_HOSTS` is a comma-separated list such as `localhost,127.0.0.1`. In deployment, set these values in the hosting environment; use `DEBUG=false` and the real hostnames. The application refuses to start if `SECRET_KEY` is missing or blank.
+
+The `.env` file is ignored by Git. Keep real secrets and database passwords there locally or in deployment secret configuration, and never put them in `.env.example`.
+
+The initial Django model layer and migrations exist. The local PostgreSQL connection has been verified in the current setup, but this does not verify a complete application run or PostgreSQL-backed model test suite.
+
+### Verify the PostgreSQL connection
+
+With the project's Python environment active, run these commands from the `backend` directory:
+
+```powershell
+python manage.py check --database default
+python manage.py shell -c "from django.db import connection; cursor = connection.cursor(); cursor.execute('SELECT 1'); print('Database query result:', cursor.fetchone()[0])"
+```
+
+The first command should report no system-check issues, and the second should print `Database query result: 1`. The query is read-only and confirms Django can connect to the configured database and execute a simple statement. If either command fails, check that PostgreSQL is running and that the `DB_*` values in `backend/.env` match your local database. Never share or commit those credentials.
 
 Never commit passwords, database credentials, API keys, or other secrets to this repository.

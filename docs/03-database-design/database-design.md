@@ -8,7 +8,27 @@
 - Make stock changes traceable.
 - Enforce important relationships and uniqueness rules in the database where practical.
 
-This is a conceptual model. Exact field types, deletion behavior, and whether current stock is stored directly or derived from a ledger must be decided and tested during implementation.
+The initial Django model layer now implements the core entities described here. The ER diagram remains conceptual: it does not show every implemented field or constraint. The implementation choices and remaining limitations are recorded below.
+
+## Initial Django model implementation
+
+| Django app | Models |
+| --- | --- |
+| `accounts` | `Business`, `BusinessMembership` |
+| `inventory` | `Category`, `Product`, `StockMovement` |
+| `suppliers` | `Supplier` |
+| `customers` | `Customer` |
+| `orders` | `Purchase`, `PurchaseItem`, `Sale`, `SaleItem` |
+
+`BusinessMembership` references Django's built-in user model. User authentication and account flows are not part of this model change. `analytics` and `ai_assistant` currently have no persistent models.
+
+The models include created/updated timestamps where applicable and archive flags for categories, products, suppliers, and customers. Product quantity and reorder level use decimal fields with three fractional places. Purchase and sale line-item quantities use the same precision; unit costs and prices use decimal fields with two fractional places. A currency and unit-of-measure system have not been defined.
+
+Database constraints enforce one membership per user/business pair, Admin/Staff membership roles, SKU uniqueness within a business, nonnegative product stock and reorder levels, positive transaction-item quantities, nonnegative line-item prices, and a stock movement's source/sign relationship. A stock movement references exactly one purchase or sale line item; purchase movements must have a positive quantity delta and sale movements a negative one. Historical transaction/product references use `PROTECT`.
+
+Model `clean()` methods check that related products, categories, suppliers, customers, and stock-movement sources belong to the same business. Django does not call `full_clean()` automatically from `save()`, so future API/service code must invoke model validation (or add equivalent enforcement) before writing. Cross-table business consistency is not enforced by the current database constraints.
+
+These are data structures only. They do not yet implement registration, permissions, transaction creation, atomic stock updates, oversell prevention, or reports. In particular, services must keep `Product.quantity_on_hand` synchronized with stock movements in a database transaction; the database does not derive or reconcile the two. The models also do not enforce that a purchase or sale has at least one item.
 
 ## Proposed entities
 
@@ -101,7 +121,8 @@ erDiagram
         bigint business_id FK
         bigint product_id FK
         decimal quantity_delta
-        string source_type
+        bigint purchase_item_id FK
+        bigint sale_item_id FK
         datetime created_at
     }
 
@@ -128,25 +149,25 @@ In Mermaid ER notation, `||` means exactly one, `o|` means zero or one, and `o{`
 
 A Product may have no Category or one Category. A Purchase may have no Supplier, and a Sale may have no Customer. Each transaction item belongs to exactly one transaction and one Product. A product referenced by a transaction item must belong to the same Business as that transaction.
 
-Each StockMovement belongs to a Business and Product. It must also be attributable to the purchase or sale that caused it; the exact relational representation of that source is left open for implementation design. Purchase-driven quantity deltas are positive and sale-driven deltas are negative.
+Each StockMovement belongs to a Business and Product and references the line item that caused it. Exactly one of the purchase-item or sale-item references is set. Purchase-driven quantity deltas are positive and sale-driven deltas are negative.
 
-## Important constraints to decide and enforce
+## Important constraints and remaining behavior
 
-- Product SKU should be unique within a business, not necessarily across all businesses.
-- Quantities must be valid positive values for transaction line items; product stock must never become negative.
-- Prices and monetary totals should use decimal arithmetic, not binary floating-point values.
-- A purchase or sale header, its items, stock updates, and stock movements must be handled atomically.
-- Concurrent sales must be coordinated so that two requests cannot both sell the same remaining units.
-- Historical purchase and sale records are retained and cannot be edited, cancelled, or permanently deleted in the MVP. Any future correction workflow must preserve an audit trail.
+- Product SKU is unique within a business, not necessarily across all businesses.
+- Transaction-item quantities must be positive; stored product stock and reorder levels must be nonnegative.
+- Unit costs and prices use decimal arithmetic, not binary floating-point values.
+- A purchase or sale header, its items, stock updates, and stock movements must eventually be handled atomically; transaction services are not implemented yet.
+- Concurrent sales must eventually be coordinated so that two requests cannot both sell the same remaining units.
+- Historical purchase and sale records must be retained and cannot be edited, cancelled, or permanently deleted in the MVP. Protective foreign keys help preserve references, but transaction immutability and correction workflows are not implemented.
 - All API lookups must enforce business ownership, even when a client supplies a valid record ID.
 - Admin and Staff permissions are checked against the membership for the business being accessed, not against a role supplied by the client.
 
 ## Stock representation
 
-The MVP may store a current quantity on Product for efficient reads and create a StockMovement for each change. If so, updates to both representations must occur in the same database transaction. A later design review can consider deriving stock entirely from movements, trading simpler audit reconstruction for more expensive aggregation.
+The initial models store a current quantity on Product for efficient reads and include a StockMovement ledger. Future updates to both representations must occur in the same database transaction. A later design review can consider deriving stock entirely from movements, trading simpler audit reconstruction for more expensive aggregation.
 
 ## Open design questions
 
 - How are returns, cancellations, damaged stock, and manual stock adjustments represented?
-- Which currency and unit-of-measure rules apply?
+- Which currency and unit-of-measure rules apply, and is the selected decimal precision sufficient?
 - Can Admins restore archived products or categories, and can they archive records referenced by transaction history?
