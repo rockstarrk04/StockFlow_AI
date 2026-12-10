@@ -23,5 +23,13 @@ urlpatterns = [
         'api/businesses/<int:business_id>/',
         include('inventory.urls'),
     ),
+    path(
+        'api/businesses/<int:business_id>/',
+        include('suppliers.urls'),
+    ),
+    path(
+        'api/businesses/<int:business_id>/',
+        include('customers.urls'),
+    ),
     path('admin/', admin.site.urls),
 ]
