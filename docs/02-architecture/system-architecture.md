@@ -40,12 +40,12 @@ The Django backend is organized as a set of business-focused apps. Initial data 
 
 - `accounts`: the custom `User` model (based on Django's `AbstractUser`), businesses, business memberships, owner registration, Django session login/logout, and reusable business membership/Admin DRF permission checks. JWT is not used.
 - `inventory`: products, categories, and stock movements. Business-scoped Category and Product ViewSets apply membership permissions and queryset scoping, support search/filtering and pagination, and archive on Admin-only `DELETE`.
-- `suppliers` and `customers`: business-scoped contact records.
+- `suppliers` and `customers`: business-scoped contact records and CRUD ViewSets. Their endpoints assign the business from trusted serializer context, reject client-supplied business IDs, require a name, support name search and archive filtering, and archive on Admin-only `DELETE`.
 - `orders`: purchases, sales, and their line items.
 - `analytics`: reports and dashboard summaries.
 - `ai_assistant`: later, read-only AI explanations.
 
-The `analytics` and `ai_assistant` apps remain scaffolds without persistent models. Supplier/customer APIs, transaction services, stock updates, and reporting logic remain to be implemented. Other business-resource endpoints must apply membership/role permissions and scope their queries. Business and membership models are assigned to `accounts`.
+The `analytics` and `ai_assistant` apps remain scaffolds without persistent models. Supplier/customer APIs are implemented; transaction services, stock updates, and reporting logic remain to be implemented. Other business-resource endpoints must apply membership/role permissions and scope their queries. Business and membership models are assigned to `accounts`.
 
 ## Request flow
 
