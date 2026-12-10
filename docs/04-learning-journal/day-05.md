@@ -30,7 +30,7 @@ Add business-scoped CRUD APIs for suppliers and customers using the existing inv
 
 `Product.category` is an optional foreign key. A product belongs to at most one category, and a category can be referenced by many products. The product and category must belong to the same Business.
 
-Transactions use separate relationships: a Purchase may reference one Supplier, and a Sale may reference one Customer. Either reference can be empty, and a Supplier or Customer may be referenced by multiple transactions. The Day 5 APIs manage supplier/customer records; purchase and sale APIs remain future work.
+Transactions use separate relationships: a Purchase may reference one Supplier, and a Sale may reference one Customer. Either reference can be empty, and a Supplier or Customer may be referenced by multiple transactions. The Day 5 APIs manage supplier/customer records; at that point, purchase and sale APIs were still future work. Their creation routes and stock updates are covered in [Day 6](day-06.md).
 
 ## 5. Request Flow
 

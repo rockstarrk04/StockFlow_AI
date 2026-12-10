@@ -9,6 +9,23 @@ from inventory.models import Product, StockMovement
 from .models import Purchase, PurchaseItem, Sale, SaleItem
 
 
+def _record_stock_movement(
+    *,
+    business,
+    product,
+    quantity_delta,
+    purchase_item=None,
+    sale_item=None,
+):
+    return StockMovement.objects.create(
+        business=business,
+        product=product,
+        purchase_item=purchase_item,
+        sale_item=sale_item,
+        quantity_delta=quantity_delta,
+    )
+
+
 def _lock_products(business, items):
     if not items:
         raise ValidationError({'items': 'At least one item is required.'})
@@ -59,7 +76,7 @@ def create_purchase(*, business, supplier, items):
         )
         product.quantity_on_hand += quantity
         product.save(update_fields=['quantity_on_hand', 'updated_at'])
-        StockMovement.objects.create(
+        _record_stock_movement(
             business=business,
             product=product,
             purchase_item=purchase_item,
@@ -106,7 +123,7 @@ def create_sale(*, business, customer, items):
         )
         product.quantity_on_hand -= quantity
         product.save(update_fields=['quantity_on_hand', 'updated_at'])
-        StockMovement.objects.create(
+        _record_stock_movement(
             business=business,
             product=product,
             sale_item=sale_item,

@@ -4,7 +4,7 @@ StockFlow AI is a planned inventory and business operations platform for small b
 
 ## Status
 
-**Initial data models, owner registration, session authentication, and reusable role permission checks are in place.** Business-scoped Category, Product, Supplier, and Customer APIs use server-controlled business context and role permissions. The APIs support search and archive filtering; Admin-only `DELETE` archives records rather than permanently deleting them. Business-scoped purchase and sale creation endpoints now update stock and the movement ledger atomically, and concurrent sales are coordinated with PostgreSQL row locks. Transaction history read endpoints and reporting are still to be implemented. Registration creates a user, a business, and its initial Admin membership. Login and logout use Django sessions.
+**Initial data models, owner registration, session authentication, reusable role permission checks, and purchase/sale creation are in place.** Business-scoped Category, Product, Supplier, Customer, Purchase, and Sale creation APIs enforce business membership. Product stock is read-only through the catalog API; purchases increase stock and record positive movements, while sales decrease stock, record negative movements, and reject insufficient inventory. Each transaction and its stock changes are atomic, and sales lock affected product rows in ID order. Transaction history and reporting are still to be implemented. Registration creates a user, a business, and its initial Admin membership. Login and logout use Django sessions.
 
 ## Who it is for
 
@@ -42,8 +42,18 @@ The backend is planned as a modular monolith: one Django application organized i
 - [Day 4 learning journal](docs/04-learning-journal/day-04.md)
 - [Day 5 learning journal](docs/04-learning-journal/day-05.md)
 - [Day 6 learning journal](docs/04-learning-journal/day-06.md)
+- [Day 7 learning journal and API documentation](docs/04-learning-journal/day-07.md)
 
 ## Getting started
+
+### Install backend dependencies
+
+The backend dependencies are declared in `backend/requirements.txt`. From the repository root, create the virtual environment if needed and install the dependencies:
+
+```powershell
+python -m venv venv
+.\venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+```
 
 ### Configure environment variables
 
@@ -65,13 +75,28 @@ Set the database variables to match your local PostgreSQL configuration. `DEBUG`
 
 The `.env` file is ignored by Git. Keep real secrets and database passwords there locally or in deployment secret configuration, and never put them in `.env.example`.
 
-The custom `accounts.User` model is configured and included in the initial accounts migration. The existing local database was migrated before this change and still has the old schema; do not expect a regular `migrate` to convert it. To use the new model locally, point `DB_NAME` at a new empty PostgreSQL database and run `python manage.py migrate` from `backend`. The old database is left untouched. Focused custom-user, registration, and session-login tests passed on separate test databases; migration consistency checks also passed.
+The custom `accounts.User` model is configured and included in the initial accounts migration. The existing local database was migrated before this change and still has the old schema; do not expect a regular `migrate` to convert it. To use the new model locally, point `DB_NAME` at a new empty PostgreSQL database and run `python manage.py migrate` from `backend`. The old database is left untouched. Persistent registration tests cover successful creation of the user, business, and initial Admin membership; password validation; duplicate usernames; missing fields; malformed email; and rejection of client-supplied business and role fields. The full backend test suite contains 91 tests, including a PostgreSQL-only concurrent-sale test and API documentation tests; an SQLite run passed 90 tests and skipped the PostgreSQL-only test. Django and migration checks pass.
 
 ### Register a business owner
 
 The public registration endpoint is `POST /api/accounts/register/`. Send a JSON body with `username`, `password`, `business_name`, and optionally `email`. Django's configured password validators apply. The server creates the user, business, and Admin membership together; it does not accept a client-selected role or business ID, and it does not issue a login token.
 
 Successful requests return `201 Created` with the new user, business, and `admin` role. Validation errors return `400 Bad Request`; the password is never included in the response.
+
+### Record a purchase or sale
+
+Authenticated Admin and Staff members can create transactions within their business:
+
+- `POST /api/businesses/<business_id>/purchases/`
+- `POST /api/businesses/<business_id>/sales/`
+
+Each request must include a nonempty `items` list. A purchase item requires `product`, positive `quantity`, and `unit_cost`; a sale item requires `product`, positive `quantity`, and client-submitted `unit_price`. The submitted costs and prices are stored on the transaction items as historical snapshots. `supplier` on a purchase and `customer` on a sale are optional. The server takes the business from the URL and rejects cross-business references.
+
+Purchase and sale details, stock updates, and stock-movement records are committed together or rolled back together. Sales recheck stock while holding PostgreSQL row locks, so concurrent requests cannot both sell the same remaining stock. See the [Day 6 journal](docs/04-learning-journal/day-06.md) for request examples and the internal flow.
+
+### API reference
+
+With the backend running at `http://127.0.0.1:8000`, browse the API in [Swagger UI](http://127.0.0.1:8000/api/docs/) or fetch the machine-readable OpenAPI schema at `http://127.0.0.1:8000/api/schema/`. The schema describes the implemented endpoints; it does not imply that planned transaction listing or reporting routes exist.
 
 ### Log in
 

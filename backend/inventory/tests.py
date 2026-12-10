@@ -8,7 +8,7 @@ from rest_framework.test import APITestCase
 
 from accounts.models import Business, BusinessMembership
 
-from .models import Category, Product
+from .models import Category, Product, StockMovement
 from .serializers import CategorySerializer, ProductSerializer
 
 
@@ -339,6 +339,10 @@ class InventoryViewSetTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         product = Product.objects.get(sku='TEA-01')
         self.assertEqual(product.business, self.business)
+        self.assertEqual(
+            Decimal(str(response.data['quantity_on_hand'])),
+            Decimal('0.000'),
+        )
 
     def test_create_category_uses_business_from_url(self):
         response = self.client.post(
@@ -437,21 +441,35 @@ class InventoryViewSetTests(APITestCase):
         )
 
     def test_product_api_rejects_client_supplied_stock_quantity(self):
-        response = self.client.post(
+        create_response = self.client.post(
             self.product_url,
             {
-                'name': 'Client Quantity Product',
-                'sku': 'CLIENT-QUANTITY',
-                'quantity_on_hand': '10.000',
+                'name': 'Forged Stock Product',
+                'sku': 'FORGED-STOCK',
+                'quantity_on_hand': '4.000',
             },
             format='json',
         )
-
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn('quantity_on_hand', response.data)
-        self.assertFalse(
-            Product.objects.filter(sku='CLIENT-QUANTITY').exists(),
+        update_response = self.client.patch(
+            reverse(
+                'business-product-detail',
+                kwargs={
+                    'business_id': self.business.pk,
+                    'pk': self.product.pk,
+                },
+            ),
+            {'quantity_on_hand': '4.000'},
+            format='json',
         )
+
+        self.assertEqual(create_response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('quantity_on_hand', create_response.data)
+        self.assertEqual(update_response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('quantity_on_hand', update_response.data)
+        self.assertFalse(Product.objects.filter(sku='FORGED-STOCK').exists())
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.quantity_on_hand, Decimal('0.000'))
+        self.assertFalse(StockMovement.objects.exists())
 
     def test_admin_can_archive_category_without_deleting_it(self):
         self.client.force_authenticate(user=self.admin)

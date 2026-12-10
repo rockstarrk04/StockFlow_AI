@@ -95,8 +95,8 @@ class ProductSerializer(BusinessScopedModelSerializer):
         read_only_fields = (
             'id',
             'business',
-            'is_archived',
             'quantity_on_hand',
+            'is_archived',
             'created_at',
             'updated_at',
         )

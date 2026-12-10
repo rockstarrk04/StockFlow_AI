@@ -25,7 +25,9 @@ Add cost and selling price fields to the existing Product model, generate and ve
 - Added search and exact filtering for category/archive status, plus page-number pagination (20 by default, maximum 100 per page).
 - Updated the product requirements and database design documentation.
 
-Supplier/customer APIs and transaction workflows remain future work.
+After transaction creation was implemented on Day 6, `quantity_on_hand` became read-only through the product API so a catalog request cannot change stock without a corresponding stock movement. Purchases and sales are the supported stock-changing workflows.
+
+At the time of Day 4, supplier/customer APIs and transaction workflows remained future work. Contact APIs were added on Day 5; purchase/sale creation is covered in [Day 6](day-06.md).
 
 ## 4. Request Flow
 

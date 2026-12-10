@@ -24,6 +24,36 @@ A request contains an optional supplier or customer and a nonempty `items` list.
 
 The business is assigned from the URL by the server. A client cannot choose a different business in the request body. Every referenced contact and product must be active and belong to that same business.
 
+Example purchase item:
+
+```json
+{
+  "supplier": 12,
+  "items": [
+    {
+      "product": 38,
+      "quantity": "2.000",
+      "unit_cost": "4.50"
+    }
+  ]
+}
+```
+
+Example sale item:
+
+```json
+{
+  "customer": 9,
+  "items": [
+    {
+      "product": 38,
+      "quantity": "1.000",
+      "unit_price": "7.25"
+    }
+  ]
+}
+```
+
 ## 4. How a Sale Works Internally
 
 For example, a Staff member submits a sale for three units of a product:
