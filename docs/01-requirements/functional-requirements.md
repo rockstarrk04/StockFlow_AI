@@ -56,7 +56,7 @@ Historical transactions are retained in the MVP. Transaction correction, cancell
 | FR-06 | Admin and Staff can create, view, and update products; only Admin can archive them. Permanent deletion is not supported in the MVP. | MVP |
 | FR-07 | A product belongs to one business, may be associated with a category from that business, and has a SKU unique within that business. | MVP |
 | FR-08 | Users can search, filter, and paginate only the products they are authorized to access. | MVP |
-| FR-09 | A product records its current quantity and reorder level; stock quantity cannot be negative. | MVP |
+| FR-09 | A product records nonnegative cost and selling prices, its current quantity, and reorder level; stock quantity cannot be negative. | MVP |
 
 ## Suppliers and customers
 
@@ -121,9 +121,9 @@ Logout uses authenticated, CSRF-protected `POST /api/accounts/logout/`. It inval
 
 ### Current authorization implementation
 
-The backend has reusable `IsBusinessMember` and `IsBusinessAdmin` DRF permission classes. They authorize from the authenticated user's `BusinessMembership` for the `business_id` URL argument; a missing business ID or membership is denied. Request-level tests verify anonymous and non-member denial, business isolation at the permission boundary, Staff denial for Admin-only access, and allowed member/Admin access.
+The backend has reusable `IsBusinessMember` and `IsBusinessAdmin` DRF permission classes. They authorize from the authenticated user's `BusinessMembership` for the `business_id` URL argument; a missing business ID or membership is denied. Category and Product ViewSets use these permissions at `/api/businesses/<business_id>/categories/` and `/api/businesses/<business_id>/products/`; their querysets are scoped to that business. Admin-only `DELETE` archives the record rather than permanently deleting it. Focused API tests cover CRUD, validation, business isolation, permissions, search/filtering, archive behavior, and pagination.
 
-These permission classes are not yet attached to business-resource endpoints because those endpoints have not been implemented. Each future endpoint must apply the appropriate permission and scope its queryset to the authorized business; permission checks alone do not provide record-level data isolation.
+Other business-resource endpoints must apply the appropriate permission and scope their querysets to the authorized business; permission checks alone do not provide record-level data isolation.
 
 ## Notes and decisions to confirm
 

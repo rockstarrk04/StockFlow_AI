@@ -20,15 +20,15 @@ The initial Django model layer now implements the core entities described here. 
 | `customers` | `Customer` |
 | `orders` | `Purchase`, `PurchaseItem`, `Sale`, `SaleItem` |
 
-`accounts.User` extends Django's `AbstractUser`, retaining its username, password, and standard authentication fields. `BusinessMembership` references this configured user model; Admin and Staff roles remain membership-specific rather than global user roles. The registration API creates the user, a new Business, and the user's initial Admin membership in one database transaction. Login authenticates with Django and establishes a session; logout flushes the current session. JWT is not used. Reusable DRF permission classes check membership or Admin role for a `business_id` URL argument, but no business-resource endpoint currently applies them. Future endpoints must also scope their queries to the authorized business. `analytics` and `ai_assistant` currently have no persistent models.
+`accounts.User` extends Django's `AbstractUser`, retaining its username, password, and standard authentication fields. `BusinessMembership` references this configured user model; Admin and Staff roles remain membership-specific rather than global user roles. The registration API creates the user, a new Business, and the user's initial Admin membership in one database transaction. Login authenticates with Django and establishes a session; logout flushes the current session. JWT is not used. The Category and Product ViewSets apply reusable DRF membership/Admin permissions for the `business_id` URL argument and scope their querysets to that business. `analytics` and `ai_assistant` currently have no persistent models.
 
-The models include created/updated timestamps where applicable and archive flags for categories, products, suppliers, and customers. Product quantity and reorder level use decimal fields with three fractional places. Purchase and sale line-item quantities use the same precision; unit costs and prices use decimal fields with two fractional places. A currency and unit-of-measure system have not been defined.
+The models include created/updated timestamps where applicable and archive flags for categories, products, suppliers, and customers. Product cost and selling prices default to 0.00 and use decimal fields with two fractional places, matching purchase and sale line-item unit costs and prices. Product quantity and reorder level use decimal fields with three fractional places. Purchase and sale line-item quantities use the same precision. A currency and unit-of-measure system have not been defined.
 
 Database constraints enforce one membership per user/business pair, Admin/Staff membership roles, SKU uniqueness within a business, nonnegative product stock and reorder levels, positive transaction-item quantities, nonnegative line-item prices, and a stock movement's source/sign relationship. A stock movement references exactly one purchase or sale line item; purchase movements must have a positive quantity delta and sale movements a negative one. Historical transaction/product references use `PROTECT`.
 
-Model `clean()` methods check that related products, categories, suppliers, customers, and stock-movement sources belong to the same business. Django does not call `full_clean()` automatically from `save()`, so future API/service code must invoke model validation (or add equivalent enforcement) before writing. Cross-table business consistency is not enforced by the current database constraints.
+Model `clean()` methods check that related products, categories, suppliers, customers, and stock-movement sources belong to the same business. Inventory serializers validate that product prices are nonnegative and that an assigned category belongs to the authorized business supplied in serializer context. Django does not call `full_clean()` automatically from `save()`, and serializer validation applies only when a request uses those serializers; future API/service code must use them or provide equivalent enforcement. Direct ORM writes can bypass both checks, and cross-table business consistency is not enforced by the current database constraints.
 
-Apart from owner registration and session login/logout, these are data structures only. Reusable membership/role permission checks exist, but business-resource APIs, transaction creation, atomic stock updates, oversell prevention, and reports are not implemented. In particular, services must keep `Product.quantity_on_hand` synchronized with stock movements in a database transaction; the database does not derive or reconcile the two. The models also do not enforce that a purchase or sale has at least one item.
+Category and Product serializers and business-scoped ViewSets are implemented. Their endpoints use the authorized business context, search, filters, and page-number pagination; Admin-only `DELETE` archives records. Supplier/customer APIs, transaction creation, atomic stock updates, oversell prevention, and reports are not implemented. In particular, services must keep `Product.quantity_on_hand` synchronized with stock movements in a database transaction; the database does not derive or reconcile the two. The models also do not enforce that a purchase or sale has at least one item.
 
 ## Proposed entities
 
@@ -77,6 +77,8 @@ erDiagram
         bigint business_id FK
         bigint category_id FK
         string sku
+        decimal cost_price
+        decimal selling_price
         decimal quantity
         decimal reorder_level
     }
@@ -154,6 +156,7 @@ Each StockMovement belongs to a Business and Product and references the line ite
 ## Important constraints and remaining behavior
 
 - Product SKU is unique within a business, not necessarily across all businesses.
+- Product cost and selling prices default to 0.00 and use two decimal places; no currency identifier is stored.
 - Transaction-item quantities must be positive; stored product stock and reorder levels must be nonnegative.
 - Unit costs and prices use decimal arithmetic, not binary floating-point values.
 - A purchase or sale header, its items, stock updates, and stock movements must eventually be handled atomically; transaction services are not implemented yet.
