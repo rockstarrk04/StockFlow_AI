@@ -37,6 +37,7 @@ The backend is planned as a modular monolith: one Django application organized i
 - [System architecture](docs/02-architecture/system-architecture.md)
 - [Database design and ER diagram](docs/03-database-design/database-design.md)
 - [Day 1 learning journal](docs/04-learning-journal/day-01.md)
+- [Day 2 learning journal](docs/04-learning-journal/day-02.md)
 
 ## Getting started
 
@@ -60,7 +61,7 @@ Set the database variables to match your local PostgreSQL configuration. `DEBUG`
 
 The `.env` file is ignored by Git. Keep real secrets and database passwords there locally or in deployment secret configuration, and never put them in `.env.example`.
 
-The initial Django model layer and migrations exist. The local PostgreSQL connection has been verified in the current setup, but this does not verify a complete application run or PostgreSQL-backed model test suite.
+The initial Django model layer and migration files exist. Run the checks below from the intended Python environment to verify the configured PostgreSQL connection; this does not verify a complete application run or PostgreSQL-backed model test suite.
 
 ### Verify the PostgreSQL connection
 
