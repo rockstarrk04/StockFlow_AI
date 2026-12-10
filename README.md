@@ -98,6 +98,8 @@ Purchase and sale details, stock updates, and stock-movement records are committ
 
 With the backend running at `http://127.0.0.1:8000`, browse the API in [Swagger UI](http://127.0.0.1:8000/api/docs/) or fetch the machine-readable OpenAPI schema at `http://127.0.0.1:8000/api/schema/`. The schema describes the implemented endpoints; it does not imply that planned transaction listing or reporting routes exist.
 
+For Postman setup, request methods, required fields, query parameters, and example payloads, see the [API endpoint reference](docs/api-reference.md).
+
 ### Log in
 
 The login endpoint is `POST /api/accounts/login/`. First, send `GET /api/accounts/login/` to obtain a CSRF token and cookie. Then submit JSON containing `username` and `password`, including the token in the `X-CSRFToken` header. On success, the server sets a Django session cookie and returns safe user and business-membership details plus a refreshed CSRF token. Invalid credentials return a generic `401 Unauthorized`; no JWT is issued.
