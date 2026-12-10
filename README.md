@@ -4,7 +4,7 @@ StockFlow AI is a planned inventory and business operations platform for small b
 
 ## Status
 
-**Initial data models, owner registration, session authentication, and reusable role permission checks are in place.** Business-scoped Category, Product, Supplier, and Customer APIs use server-controlled business context and role permissions. The APIs support search and archive filtering; Admin-only `DELETE` archives records rather than permanently deleting them. Transaction workflows and reporting are still to be implemented. Registration creates a user, a business, and its initial Admin membership. Login and logout use Django sessions.
+**Initial data models, owner registration, session authentication, and reusable role permission checks are in place.** Business-scoped Category, Product, Supplier, and Customer APIs use server-controlled business context and role permissions. The APIs support search and archive filtering; Admin-only `DELETE` archives records rather than permanently deleting them. Business-scoped purchase and sale creation endpoints now update stock and the movement ledger atomically, and concurrent sales are coordinated with PostgreSQL row locks. Transaction history read endpoints and reporting are still to be implemented. Registration creates a user, a business, and its initial Admin membership. Login and logout use Django sessions.
 
 ## Who it is for
 
@@ -41,6 +41,7 @@ The backend is planned as a modular monolith: one Django application organized i
 - [Day 3 learning journal](docs/04-learning-journal/day-03.md)
 - [Day 4 learning journal](docs/04-learning-journal/day-04.md)
 - [Day 5 learning journal](docs/04-learning-journal/day-05.md)
+- [Day 6 learning journal](docs/04-learning-journal/day-06.md)
 
 ## Getting started
 
