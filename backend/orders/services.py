@@ -9,22 +9,6 @@ from inventory.models import Product, StockMovement
 from .models import Purchase, PurchaseItem, Sale, SaleItem
 
 
-def _lock_products(business, items):
-    product_ids = sorted({item['product'].pk for item in items})
-    products = Product.objects.filter(
-        business_id=business.pk,
-        pk__in=product_ids,
-    ).order_by('pk').select_for_update()
-    locked_products = {product.pk: product for product in products}
-
-    if len(locked_products) != len(product_ids):
-        raise ValidationError({
-            'items': 'One or more products do not belong to this business.'
-        })
-
-    return locked_products
-
-
 def _record_stock_movement(
     *,
     business,
@@ -42,83 +26,108 @@ def _record_stock_movement(
     )
 
 
-def _update_product_quantity(product, quantity_delta):
-    product.quantity_on_hand += quantity_delta
-    product.save(update_fields=['quantity_on_hand', 'updated_at'])
+def _lock_products(business, items):
+    if not items:
+        raise ValidationError({'items': 'At least one item is required.'})
+
+    product_ids = {item['product'].pk for item in items}
+    products = Product.objects.select_for_update().filter(
+        business_id=business.pk,
+        pk__in=product_ids,
+    ).order_by('pk')
+    products_by_id = {product.pk: product for product in products}
+
+    if products_by_id.keys() != product_ids:
+        raise ValidationError({
+            'items': 'Every product must belong to the authorized business.'
+        })
+    if any(product.is_archived for product in products_by_id.values()):
+        raise ValidationError({'items': 'Archived products cannot be transacted.'})
+    if any(item['quantity'] <= 0 for item in items):
+        raise ValidationError({'items': 'Quantities must be positive.'})
+
+    return products_by_id
 
 
 @transaction.atomic
 def create_purchase(*, business, supplier, items):
-    if not items:
-        raise ValidationError({'items': 'At least one item is required.'})
-    if supplier is not None and supplier.business_id != business.pk:
+    items = list(items)
+    products_by_id = _lock_products(business, items)
+
+    if supplier is not None and (
+        supplier.business_id != business.pk or supplier.is_archived
+    ):
         raise ValidationError({
-            'supplier': 'The supplier must belong to this business.'
+            'supplier': 'The supplier must be active and belong to this business.'
         })
 
-    products = _lock_products(business, items)
-    purchase = Purchase.objects.create(business=business, supplier=supplier)
-
-    for item_data in items:
-        product = products[item_data['product'].pk]
-        quantity = item_data['quantity']
+    purchase = Purchase.objects.create(
+        business=business,
+        supplier=supplier,
+    )
+    for item in items:
+        product = products_by_id[item['product'].pk]
+        quantity = item['quantity']
         purchase_item = PurchaseItem.objects.create(
             purchase=purchase,
             product=product,
             quantity=quantity,
-            unit_cost=item_data['unit_cost'],
+            unit_cost=item['unit_cost'],
         )
+        product.quantity_on_hand += quantity
+        product.save(update_fields=['quantity_on_hand', 'updated_at'])
         _record_stock_movement(
             business=business,
             product=product,
             purchase_item=purchase_item,
             quantity_delta=quantity,
         )
-        _update_product_quantity(product, quantity)
 
     return purchase
 
 
 @transaction.atomic
 def create_sale(*, business, customer, items):
-    if not items:
-        raise ValidationError({'items': 'At least one item is required.'})
-    if customer is not None and customer.business_id != business.pk:
+    items = list(items)
+    products_by_id = _lock_products(business, items)
+
+    if customer is not None and (
+        customer.business_id != business.pk or customer.is_archived
+    ):
         raise ValidationError({
-            'customer': 'The customer must belong to this business.'
+            'customer': 'The customer must be active and belong to this business.'
         })
 
-    products = _lock_products(business, items)
     requested_quantities = defaultdict(lambda: Decimal('0'))
-    for item_data in items:
-        requested_quantities[item_data['product'].pk] += item_data['quantity']
+    for item in items:
+        requested_quantities[item['product'].pk] += item['quantity']
 
     for product_id, requested_quantity in requested_quantities.items():
-        if products[product_id].quantity_on_hand < requested_quantity:
+        if products_by_id[product_id].quantity_on_hand < requested_quantity:
             raise ValidationError({
-                'items': (
-                    f'Insufficient stock for product {product_id}; '
-                    'available quantity is too low.'
-                )
+                'items': f'Insufficient stock for product {product_id}.'
             })
 
-    sale = Sale.objects.create(business=business, customer=customer)
-
-    for item_data in items:
-        product = products[item_data['product'].pk]
-        quantity = item_data['quantity']
+    sale = Sale.objects.create(
+        business=business,
+        customer=customer,
+    )
+    for item in items:
+        product = products_by_id[item['product'].pk]
+        quantity = item['quantity']
         sale_item = SaleItem.objects.create(
             sale=sale,
             product=product,
             quantity=quantity,
-            unit_price=item_data['unit_price'],
+            unit_price=item['unit_price'],
         )
+        product.quantity_on_hand -= quantity
+        product.save(update_fields=['quantity_on_hand', 'updated_at'])
         _record_stock_movement(
             business=business,
             product=product,
             sale_item=sale_item,
             quantity_delta=-quantity,
         )
-        _update_product_quantity(product, -quantity)
 
     return sale

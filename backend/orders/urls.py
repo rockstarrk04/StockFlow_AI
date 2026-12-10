@@ -1,8 +1,9 @@
-from django.urls import path
+from rest_framework.routers import DefaultRouter
 
-from .views import PurchaseCreateView, SaleCreateView
+from .views import PurchaseViewSet, SaleViewSet
 
-urlpatterns = [
-    path('purchases/', PurchaseCreateView.as_view(), name='business-purchase-list'),
-    path('sales/', SaleCreateView.as_view(), name='business-sale-list'),
-]
+router = DefaultRouter()
+router.register('purchases', PurchaseViewSet, basename='business-purchase')
+router.register('sales', SaleViewSet, basename='business-sale')
+
+urlpatterns = router.urls

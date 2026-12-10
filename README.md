@@ -4,7 +4,7 @@ StockFlow AI is a planned inventory and business operations platform for small b
 
 ## Status
 
-**Initial data models, owner registration, session authentication, reusable role permission checks, and purchase/sale creation are in place.** Business-scoped Category, Product, Supplier, Customer, Purchase, and Sale creation APIs enforce business membership. Product stock is read-only through the catalog API; purchases increase stock and record positive movements, while sales decrease stock, record negative movements, and reject insufficient inventory. Each transaction and its stock changes are atomic, and sales lock affected product rows in ID order. Reporting is still to be implemented. Registration creates a user, a business, and its initial Admin membership. Login and logout use Django sessions.
+**Initial data models, owner registration, session authentication, reusable role permission checks, and purchase/sale creation are in place.** Business-scoped Category, Product, Supplier, Customer, Purchase, and Sale creation APIs enforce business membership. Product stock is read-only through the catalog API; purchases increase stock and record positive movements, while sales decrease stock, record negative movements, and reject insufficient inventory. Each transaction and its stock changes are atomic, and sales lock affected product rows in ID order. Transaction history and reporting are still to be implemented. Registration creates a user, a business, and its initial Admin membership. Login and logout use Django sessions.
 
 ## Who it is for
 
@@ -75,7 +75,7 @@ Set the database variables to match your local PostgreSQL configuration. `DEBUG`
 
 The `.env` file is ignored by Git. Keep real secrets and database passwords there locally or in deployment secret configuration, and never put them in `.env.example`.
 
-The custom `accounts.User` model is configured and included in the initial accounts migration. The existing local database was migrated before this change and still has the old schema; do not expect a regular `migrate` to convert it. To use the new model locally, point `DB_NAME` at a new empty PostgreSQL database and run `python manage.py migrate` from `backend`. The old database is left untouched. Persistent registration tests cover successful creation of the user, business, and initial Admin membership; password validation; duplicate usernames; missing fields; malformed email; and rejection of client-supplied business and role fields. The full backend test suite passes 88 tests, including a PostgreSQL concurrent-sale test and API documentation tests; Django and migration checks pass.
+The custom `accounts.User` model is configured and included in the initial accounts migration. The existing local database was migrated before this change and still has the old schema; do not expect a regular `migrate` to convert it. To use the new model locally, point `DB_NAME` at a new empty PostgreSQL database and run `python manage.py migrate` from `backend`. The old database is left untouched. Persistent registration tests cover successful creation of the user, business, and initial Admin membership; password validation; duplicate usernames; missing fields; malformed email; and rejection of client-supplied business and role fields. The full backend test suite contains 91 tests, including a PostgreSQL-only concurrent-sale test and API documentation tests; an SQLite run passed 90 tests and skipped the PostgreSQL-only test. Django and migration checks pass.
 
 ### Register a business owner
 

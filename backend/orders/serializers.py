@@ -5,15 +5,26 @@ from rest_framework import serializers
 
 from customers.models import Customer
 from inventory.models import Product
+from inventory.serializers import BusinessScopedModelSerializer
 from suppliers.models import Supplier
 
 from .models import Purchase, PurchaseItem, Sale, SaleItem
+from .services import create_purchase, create_sale
 
 
-class StrictInputSerializer(serializers.Serializer):
+class TransactionItemSerializer(serializers.ModelSerializer):
+    quantity = serializers.DecimalField(
+        max_digits=14,
+        decimal_places=3,
+        min_value=Decimal('0.001'),
+    )
+
     def to_internal_value(self, data):
         if isinstance(data, Mapping):
-            unexpected_fields = set(data) - set(self.fields)
+            writable_fields = {
+                name for name, field in self.fields.items() if not field.read_only
+            }
+            unexpected_fields = set(data) - writable_fields
             if unexpected_fields:
                 raise serializers.ValidationError({
                     field: ['This field is not allowed.']
@@ -22,111 +33,109 @@ class StrictInputSerializer(serializers.Serializer):
         return super().to_internal_value(data)
 
 
-class PurchaseItemInputSerializer(StrictInputSerializer):
-    product = serializers.PrimaryKeyRelatedField(queryset=Product.objects.all())
-    quantity = serializers.DecimalField(
-        max_digits=14,
-        decimal_places=3,
-        min_value=Decimal('0.001'),
-    )
+class PurchaseItemSerializer(TransactionItemSerializer):
     unit_cost = serializers.DecimalField(
         max_digits=12,
         decimal_places=2,
         min_value=Decimal('0.00'),
     )
 
-    def validate_product(self, product):
-        business = self.context.get('business')
-        if business is None or product.business_id != business.pk:
-            raise serializers.ValidationError(
-                'The product must belong to the authorized business.'
-            )
-        return product
+    class Meta:
+        model = PurchaseItem
+        fields = ('id', 'product', 'quantity', 'unit_cost')
+        read_only_fields = ('id',)
 
 
-class SaleItemInputSerializer(StrictInputSerializer):
-    product = serializers.PrimaryKeyRelatedField(queryset=Product.objects.all())
-    quantity = serializers.DecimalField(
-        max_digits=14,
-        decimal_places=3,
-        min_value=Decimal('0.001'),
-    )
+class SaleItemSerializer(TransactionItemSerializer):
     unit_price = serializers.DecimalField(
         max_digits=12,
         decimal_places=2,
         min_value=Decimal('0.00'),
     )
 
-    def validate_product(self, product):
-        business = self.context.get('business')
-        if business is None or product.business_id != business.pk:
-            raise serializers.ValidationError(
-                'The product must belong to the authorized business.'
-            )
-        return product
+    class Meta:
+        model = SaleItem
+        fields = ('id', 'product', 'quantity', 'unit_price')
+        read_only_fields = ('id',)
 
 
-class PurchaseCreateSerializer(StrictInputSerializer):
+class PurchaseCreateSerializer(BusinessScopedModelSerializer):
     supplier = serializers.PrimaryKeyRelatedField(
         queryset=Supplier.objects.all(),
         required=False,
         allow_null=True,
     )
-    items = PurchaseItemInputSerializer(many=True, allow_empty=False)
+    items = PurchaseItemSerializer(many=True, allow_empty=False)
 
-    def validate_supplier(self, supplier):
-        business = self.context.get('business')
-        if business is None or supplier.business_id != business.pk:
-            raise serializers.ValidationError(
-                'The supplier must belong to the authorized business.'
-            )
-        return supplier
+    class Meta:
+        model = Purchase
+        fields = ('id', 'business', 'supplier', 'created_at', 'items')
+        read_only_fields = ('id', 'business', 'created_at')
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        business = self.get_business_context()
+        supplier = attrs.get('supplier')
+        if supplier is not None and (
+            supplier.business_id != business.pk or supplier.is_archived
+        ):
+            raise serializers.ValidationError({
+                'supplier': 'The supplier must be active and belong to this business.'
+            })
+
+        for item in attrs['items']:
+            product = item['product']
+            if product.business_id != business.pk or product.is_archived:
+                raise serializers.ValidationError({
+                    'items': 'Each product must be active and belong to this business.'
+                })
+        return attrs
+
+    def create(self, validated_data):
+        items = validated_data.pop('items')
+        return create_purchase(
+            business=self.get_business_context(),
+            supplier=validated_data.get('supplier'),
+            items=items,
+        )
 
 
-class SaleCreateSerializer(StrictInputSerializer):
+class SaleCreateSerializer(BusinessScopedModelSerializer):
     customer = serializers.PrimaryKeyRelatedField(
         queryset=Customer.objects.all(),
         required=False,
         allow_null=True,
     )
-    items = SaleItemInputSerializer(many=True, allow_empty=False)
-
-    def validate_customer(self, customer):
-        business = self.context.get('business')
-        if business is None or customer.business_id != business.pk:
-            raise serializers.ValidationError(
-                'The customer must belong to the authorized business.'
-            )
-        return customer
-
-
-class PurchaseItemResponseSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = PurchaseItem
-        fields = ('id', 'product', 'quantity', 'unit_cost')
-        read_only_fields = fields
-
-
-class SaleItemResponseSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = SaleItem
-        fields = ('id', 'product', 'quantity', 'unit_price')
-        read_only_fields = fields
-
-
-class PurchaseResponseSerializer(serializers.ModelSerializer):
-    items = PurchaseItemResponseSerializer(many=True, read_only=True)
-
-    class Meta:
-        model = Purchase
-        fields = ('id', 'business', 'supplier', 'created_at', 'items')
-        read_only_fields = fields
-
-
-class SaleResponseSerializer(serializers.ModelSerializer):
-    items = SaleItemResponseSerializer(many=True, read_only=True)
+    items = SaleItemSerializer(many=True, allow_empty=False)
 
     class Meta:
         model = Sale
         fields = ('id', 'business', 'customer', 'created_at', 'items')
-        read_only_fields = fields
+        read_only_fields = ('id', 'business', 'created_at')
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        business = self.get_business_context()
+        customer = attrs.get('customer')
+        if customer is not None and (
+            customer.business_id != business.pk or customer.is_archived
+        ):
+            raise serializers.ValidationError({
+                'customer': 'The customer must be active and belong to this business.'
+            })
+
+        for item in attrs['items']:
+            product = item['product']
+            if product.business_id != business.pk or product.is_archived:
+                raise serializers.ValidationError({
+                    'items': 'Each product must be active and belong to this business.'
+                })
+        return attrs
+
+    def create(self, validated_data):
+        items = validated_data.pop('items')
+        return create_sale(
+            business=self.get_business_context(),
+            customer=validated_data.get('customer'),
+            items=items,
+        )

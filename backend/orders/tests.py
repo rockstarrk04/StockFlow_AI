@@ -108,6 +108,45 @@ class OrderCreationAPITests(APITestCase):
             Decimal('3.25'),
         )
 
+    def test_purchase_records_multiple_items_and_updates_each_product(self):
+        second_product = Product.objects.create(
+            business=self.business,
+            name='Second Milk',
+            sku='MILK-02',
+            quantity_on_hand=Decimal('1.000'),
+        )
+
+        response = self.client.post(
+            self.purchase_url,
+            {
+                'items': [
+                    {
+                        'product': self.product.pk,
+                        'quantity': '2.000',
+                        'unit_cost': '1.25',
+                    },
+                    {
+                        'product': second_product.pk,
+                        'quantity': '4.000',
+                        'unit_cost': '3.50',
+                    },
+                ],
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        purchase = Purchase.objects.get(pk=response.data['id'])
+        self.assertEqual(purchase.items.count(), 2)
+        self.product.refresh_from_db()
+        second_product.refresh_from_db()
+        self.assertEqual(self.product.quantity_on_hand, Decimal('2.000'))
+        self.assertEqual(second_product.quantity_on_hand, Decimal('5.000'))
+        self.assertEqual(
+            StockMovement.objects.filter(purchase_item__purchase=purchase).count(),
+            2,
+        )
+
     def test_sale_decreases_stock_and_records_price_snapshot_and_movement(self):
         self.product.quantity_on_hand = Decimal('4.000')
         self.product.save(update_fields=['quantity_on_hand'])
@@ -337,6 +376,54 @@ class OrderCreationAPITests(APITestCase):
         self.assertFalse(Sale.objects.exists())
         self.assertFalse(SaleItem.objects.exists())
         self.assertFalse(StockMovement.objects.exists())
+
+    def test_archived_products_are_rejected(self):
+        archived_product = Product.objects.create(
+            business=self.business,
+            name='Archived Milk',
+            sku='ARCHIVED-MILK',
+            is_archived=True,
+        )
+
+        for url, item in (
+            (self.purchase_url, {'unit_cost': '1.00'}),
+            (self.sale_url, {'unit_price': '1.00'}),
+        ):
+            with self.subTest(url=url):
+                response = self.client.post(
+                    url,
+                    {
+                        'items': [{
+                            'product': archived_product.pk,
+                            'quantity': '1.000',
+                            **item,
+                        }],
+                    },
+                    format='json',
+                )
+
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertFalse(Purchase.objects.exists())
+        self.assertFalse(Sale.objects.exists())
+        self.assertFalse(StockMovement.objects.exists())
+
+    def test_unauthenticated_user_cannot_create_a_sale(self):
+        self.client.force_authenticate(user=None)
+
+        response = self.client.post(
+            self.sale_url,
+            {
+                'items': [{
+                    'product': self.product.pk,
+                    'quantity': '1.000',
+                    'unit_price': '1.00',
+                }],
+            },
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Sale.objects.exists())
 
     def test_member_cannot_create_transaction_in_another_business_route(self):
         other_business_url = reverse(

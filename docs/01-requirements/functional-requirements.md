@@ -70,9 +70,9 @@ Historical transactions are retained in the MVP. Transaction correction, cancell
 
 | ID | Requirement | Priority |
 | --- | --- | --- |
-| FR-13 | An Admin or Staff user can record a purchase containing one or more products with valid positive quantities. | MVP |
+| FR-13 | An Admin or Staff user can record a purchase containing one or more products with valid positive quantities and a required unit cost per item, stored as a historical snapshot. | MVP |
 | FR-14 | Recording a purchase increases the affected product quantities and records stock movements. | MVP |
-| FR-15 | An Admin or Staff user can record a sale containing one or more products with valid positive quantities. | MVP |
+| FR-15 | An Admin or Staff user can record a sale containing one or more products with valid positive quantities and a required actual unit price per item, stored as a historical snapshot rather than defaulted from the product catalog price. | MVP |
 | FR-16 | Recording a sale decreases the affected product quantities and records stock movements. | MVP |
 | FR-17 | A sale that requests more than the available stock is rejected without changing stock. | MVP |
 | FR-18 | A purchase or sale and its line items, stock changes, and stock movements are saved together or rolled back together. | MVP |
@@ -122,6 +122,8 @@ Logout uses authenticated, CSRF-protected `POST /api/accounts/logout/`. It inval
 ### Current authorization implementation
 
 The backend has reusable `IsBusinessMember` and `IsBusinessAdmin` DRF permission classes. They authorize from the authenticated user's `BusinessMembership` for the `business_id` URL argument; a missing business ID or membership is denied. Category and Product ViewSets use these permissions at `/api/businesses/<business_id>/categories/` and `/api/businesses/<business_id>/products/`; their querysets are scoped to that business. Admin-only `DELETE` archives the record rather than permanently deleting it. Focused API tests cover CRUD, validation, business isolation, permissions, search/filtering, archive behavior, and pagination.
+
+Purchase and sale creation are available to Admin and Staff at `POST /api/businesses/<business_id>/purchases/` and `POST /api/businesses/<business_id>/sales/`. The server uses the URL business as trusted context, validates every referenced record, and records the header, lines, stock changes, and stock movements atomically. Product rows are locked during stock changes so concurrent sales cannot sell the same remaining units. Product quantity is returned by the product API but cannot be written directly there.
 
 Other business-resource endpoints must apply the appropriate permission and scope their querysets to the authorized business; permission checks alone do not provide record-level data isolation.
 
