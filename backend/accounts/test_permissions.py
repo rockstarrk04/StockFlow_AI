@@ -107,6 +107,15 @@ class BusinessPermissionTests(TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
+    def test_admin_can_access_member_operation(self):
+        response = self.make_request(
+            MemberProtectedView.as_view(),
+            self.admin,
+            self.business.pk,
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+
     def test_missing_business_id_is_rejected(self):
         response = self.make_request(MemberProtectedView.as_view(), self.admin)
 

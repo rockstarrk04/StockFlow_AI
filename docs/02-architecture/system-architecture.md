@@ -39,13 +39,14 @@ The browser is an untrusted client. Every protected read and write is authorized
 The Django backend is organized as a set of business-focused apps. Initial data models are implemented for the core MVP records:
 
 - `accounts`: the custom `User` model (based on Django's `AbstractUser`), businesses, business memberships, owner registration, Django session login/logout, and reusable business membership/Admin DRF permission checks. JWT is not used.
-- `inventory`: products, categories, and stock movements. Business-scoped Category and Product ViewSets apply membership permissions and queryset scoping, support search/filtering and pagination, and archive on Admin-only `DELETE`.
+- `inventory`: products, categories, and stock movements. Business-scoped Category and Product ViewSets apply membership permissions and queryset scoping, support search/filtering and pagination, and archive on Admin-only `DELETE`. Product stock is read-only through these catalog endpoints; purchase/sale services change stock and record its movement.
 - `suppliers` and `customers`: business-scoped contact records and CRUD ViewSets. Their endpoints assign the business from trusted serializer context, reject client-supplied business IDs, require a name, support name search and archive filtering, and archive on Admin-only `DELETE`.
-- `orders`: purchases, sales, and their line items.
+- `orders`: business-scoped purchase and sale creation endpoints and services. They validate line items, then atomically update transaction records, product quantities, and the stock-movement ledger. Sales lock products in ascending ID order and recheck stock while holding those locks.
+- **API reference:** `drf-spectacular` generates the OpenAPI schema at `/api/schema/` and serves Swagger UI at `/api/docs/`.
 - `analytics`: reports and dashboard summaries.
 - `ai_assistant`: later, read-only AI explanations.
 
-The `analytics` and `ai_assistant` apps remain scaffolds without persistent models. Supplier/customer APIs are implemented; transaction services, stock updates, and reporting logic remain to be implemented. Other business-resource endpoints must apply membership/role permissions and scope their queries. Business and membership models are assigned to `accounts`.
+The `analytics` and `ai_assistant` apps remain scaffolds without persistent models. Supplier/customer and purchase/sale creation APIs are implemented; transaction listing/detail, correction workflows, and reporting remain to be implemented. Other business-resource endpoints must apply membership/role permissions and scope their queries. Business and membership models are assigned to `accounts`.
 
 ## Request flow
 
@@ -54,7 +55,7 @@ The `analytics` and `ai_assistant` apps remain scaffolds without persistent mode
 3. Authentication identifies the user; backend permissions check the user's role and business access.
 4. The serializer validates the request data.
 5. A view or service applies business rules and uses the Django ORM.
-6. PostgreSQL persists the result. Multi-record purchase and sale operations use a database transaction and appropriate concurrency control.
+6. PostgreSQL persists the result. Purchase and sale creation use a database transaction; affected product rows are locked in a consistent order, and sales recheck available stock under those locks.
 7. The API returns a response, which the frontend displays.
 
 ## Data and trust boundaries

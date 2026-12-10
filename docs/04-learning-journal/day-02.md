@@ -47,7 +47,7 @@ The committed template is `backend/.env.example`. The real `backend/.env` is loc
 - `orders`: `Purchase`, `PurchaseItem`, `Sale`, and `SaleItem`.
 - `analytics` and `ai_assistant`: app scaffolds; no persistent models yet.
 
-These are data structures, not completed API workflows. Authentication flows, authorization, transaction services, stock updates, and reporting logic remain future implementation work.
+At the time of Day 2, these were data structures rather than completed API workflows; authentication, authorization, transaction services, stock updates, and reporting were still future work. Purchase/sale creation and stock updates are documented in [Day 6](day-06.md).
 
 ## 6. Verification Notes
 
