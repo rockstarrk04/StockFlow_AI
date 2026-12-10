@@ -38,14 +38,14 @@ The browser is an untrusted client. Every protected read and write is authorized
 
 The Django backend is organized as a set of business-focused apps. Initial data models are implemented for the core MVP records:
 
-- `accounts`: businesses and business memberships linked to Django's built-in user model; authentication flows are not implemented.
+- `accounts`: the custom `User` model (based on Django's `AbstractUser`), businesses, business memberships, owner registration, Django session login/logout, and reusable business membership/Admin DRF permission checks. No business-resource endpoint currently applies those checks; JWT is not used.
 - `inventory`: products, categories, and stock movements.
 - `suppliers` and `customers`: business-scoped contact records.
 - `orders`: purchases, sales, and their line items.
 - `analytics`: reports and dashboard summaries.
 - `ai_assistant`: later, read-only AI explanations.
 
-The `analytics` and `ai_assistant` apps remain scaffolds without persistent models. APIs, authorization, transaction services, stock updates, and reporting logic remain to be implemented. Business and membership models are assigned to `accounts`.
+The `analytics` and `ai_assistant` apps remain scaffolds without persistent models. Apart from registration, login, and logout, business-resource APIs, transaction services, stock updates, and reporting logic remain to be implemented. Reusable membership/role permission checks exist, but future business-resource endpoints must apply them and scope their queries. Business and membership models are assigned to `accounts`.
 
 ## Request flow
 
@@ -63,6 +63,7 @@ The `analytics` and `ai_assistant` apps remain scaffolds without persistent mode
 - The backend is responsible for validation, authorization, and all inventory decisions.
 - Every business-owned query and mutation must be scoped to the authorized business.
 - Django reads its secret key, debug flag, allowed hosts, and database connection values from environment-specific configuration (`backend/.env` locally, deployment environment variables in hosted environments). The local `.env` is ignored by Git; only a placeholder template is committed.
+- Session-cookie login uses CSRF protection. Browser clients first obtain a CSRF token from the login endpoint and send it with the login POST.
 - The future AI integration is a backend client with limited, authorized context. It is read-only and cannot directly change business records.
 - AI-provider calls, Redis/Celery, and Kubernetes are not part of the core MVP request path.
 
@@ -72,6 +73,6 @@ During development, the frontend, backend, and database may run as separate loca
 
 ## Architecture decisions to revisit
 
-- Select the exact authentication and token lifecycle before implementing the API.
+- Django session authentication is selected for the current API; review cookie lifetime and cross-origin behavior when deploying.
 - Decide whether the frontend and API share an origin in production; this affects CORS and cookie/token handling.
 - Revisit separate deployment or service boundaries only if operational needs justify the extra complexity.

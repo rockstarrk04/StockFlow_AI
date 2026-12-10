@@ -1,6 +1,7 @@
 from django.contrib import admin
+from django.contrib.auth.admin import UserAdmin
 
-from .models import Business, BusinessMembership
+from .models import Business, BusinessMembership, User
 
 
 class AllFieldsAdmin(admin.ModelAdmin):
@@ -9,3 +10,4 @@ class AllFieldsAdmin(admin.ModelAdmin):
 
 
 admin.site.register([Business, BusinessMembership], AllFieldsAdmin)
+admin.site.register(User, UserAdmin)

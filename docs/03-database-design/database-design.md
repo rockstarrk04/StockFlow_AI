@@ -14,13 +14,13 @@ The initial Django model layer now implements the core entities described here. 
 
 | Django app | Models |
 | --- | --- |
-| `accounts` | `Business`, `BusinessMembership` |
+| `accounts` | `User`, `Business`, `BusinessMembership` |
 | `inventory` | `Category`, `Product`, `StockMovement` |
 | `suppliers` | `Supplier` |
 | `customers` | `Customer` |
 | `orders` | `Purchase`, `PurchaseItem`, `Sale`, `SaleItem` |
 
-`BusinessMembership` references Django's built-in user model. User authentication and account flows are not part of this model change. `analytics` and `ai_assistant` currently have no persistent models.
+`accounts.User` extends Django's `AbstractUser`, retaining its username, password, and standard authentication fields. `BusinessMembership` references this configured user model; Admin and Staff roles remain membership-specific rather than global user roles. The registration API creates the user, a new Business, and the user's initial Admin membership in one database transaction. Login authenticates with Django and establishes a session; logout flushes the current session. JWT is not used. Reusable DRF permission classes check membership or Admin role for a `business_id` URL argument, but no business-resource endpoint currently applies them. Future endpoints must also scope their queries to the authorized business. `analytics` and `ai_assistant` currently have no persistent models.
 
 The models include created/updated timestamps where applicable and archive flags for categories, products, suppliers, and customers. Product quantity and reorder level use decimal fields with three fractional places. Purchase and sale line-item quantities use the same precision; unit costs and prices use decimal fields with two fractional places. A currency and unit-of-measure system have not been defined.
 
@@ -28,7 +28,7 @@ Database constraints enforce one membership per user/business pair, Admin/Staff 
 
 Model `clean()` methods check that related products, categories, suppliers, customers, and stock-movement sources belong to the same business. Django does not call `full_clean()` automatically from `save()`, so future API/service code must invoke model validation (or add equivalent enforcement) before writing. Cross-table business consistency is not enforced by the current database constraints.
 
-These are data structures only. They do not yet implement registration, permissions, transaction creation, atomic stock updates, oversell prevention, or reports. In particular, services must keep `Product.quantity_on_hand` synchronized with stock movements in a database transaction; the database does not derive or reconcile the two. The models also do not enforce that a purchase or sale has at least one item.
+Apart from owner registration and session login/logout, these are data structures only. Reusable membership/role permission checks exist, but business-resource APIs, transaction creation, atomic stock updates, oversell prevention, and reports are not implemented. In particular, services must keep `Product.quantity_on_hand` synchronized with stock movements in a database transaction; the database does not derive or reconcile the two. The models also do not enforce that a purchase or sale has at least one item.
 
 ## Proposed entities
 

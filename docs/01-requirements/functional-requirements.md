@@ -7,7 +7,7 @@
 | FR-01 | A user can create an account through the supported registration flow, sign in, and receive an authenticated session. | MVP |
 | FR-02 | Each user's role is assigned through their business membership; the backend enforces the Admin or Staff permissions defined below. | MVP |
 | FR-03 | A user can access only businesses and records for which they have membership and permission. | MVP |
-| FR-04 | An authenticated user can sign out; the selected token strategy invalidates or expires the applicable credentials as designed. | MVP |
+| FR-04 | An authenticated user can sign out; the server invalidates the user's session. | MVP |
 
 ## MVP feature boundary
 
@@ -100,8 +100,17 @@ Historical transactions are retained in the MVP. Transaction correction, cancell
 | FR-25 | An Admin can view and update the business profile/settings fields supported by the MVP; Staff cannot manage members, roles, or business settings. | MVP |
 | FR-26 | A business owner can register a business and becomes its initial Admin; other users gain access only after an Admin adds them to that business. | MVP |
 
+The implemented owner-registration endpoint is `POST /api/accounts/register/`. It accepts `username`, `password`, `business_name`, and optional `email`; the server creates the User, Business, and initial Admin membership atomically. Clients cannot choose the role or business ID. A successful response is `201 Created` and contains safe user, business, and role details without the password or an authentication token.
+
+Session login uses `GET /api/accounts/login/` to obtain a CSRF token and cookie, then `POST /api/accounts/login/` with `username`, `password`, and the `X-CSRFToken` header. Valid credentials establish a Django session and return safe user and business-membership details. Invalid credentials return a generic `401 Unauthorized`; missing or invalid CSRF protection is rejected. JWT is not used by this login flow.
+
+Logout uses authenticated, CSRF-protected `POST /api/accounts/logout/`. It invalidates the current Django session and returns `204 No Content`; other sessions are unaffected.
+
 ## Core acceptance checks
 
+- A valid owner-registration request creates one User, one Business, and one Admin membership and returns `201 Created`; invalid input returns `400 Bad Request` without creating partial records.
+- A valid session-login request establishes a Django session; invalid credentials produce the same generic `401 Unauthorized` response for unknown users and incorrect passwords, and requests without valid CSRF protection are rejected.
+- A valid logout request clears the current session and returns `204 No Content`; unauthenticated or CSRF-invalid requests are rejected.
 - An unauthenticated request to a protected operation is rejected.
 - A Staff user cannot assign roles, manage business settings, archive records, or access Admin-only reports.
 - A user cannot read or change another business's records by changing an object ID or request data.
@@ -109,6 +118,12 @@ Historical transactions are retained in the MVP. Transaction correction, cancell
 - An insufficient-stock sale is rejected, leaving the sale, line items, stock, and stock movements unchanged.
 - If a purchase or sale fails partway through, none of its related database changes remain committed.
 - Admin report exports contain only data for the Admin's authorized business.
+
+### Current authorization implementation
+
+The backend has reusable `IsBusinessMember` and `IsBusinessAdmin` DRF permission classes. They authorize from the authenticated user's `BusinessMembership` for the `business_id` URL argument; a missing business ID or membership is denied. Request-level tests verify anonymous and non-member denial, business isolation at the permission boundary, Staff denial for Admin-only access, and allowed member/Admin access.
+
+These permission classes are not yet attached to business-resource endpoints because those endpoints have not been implemented. Each future endpoint must apply the appropriate permission and scope its queryset to the authorized business; permission checks alone do not provide record-level data isolation.
 
 ## Notes and decisions to confirm
 

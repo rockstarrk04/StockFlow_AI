@@ -4,20 +4,28 @@ This file is a concise handoff for future project sessions. Detailed requirement
 
 ## Current task
 
-- **Completed:** Created initial Django models and migrations for StockFlow's business, membership, inventory, contacts, purchases, sales, and stock movements. Added focused model tests and updated the README, architecture overview, database design, and this handoff. Those focused tests used in-memory SQLite. A later local connection check confirmed PostgreSQL connectivity, but the PostgreSQL-backed model test suite remains unrun.
+- **Deliverable audit (2026-12-10):** Registration's success path passed one isolated API smoke test. Login establishes a Django session and returns a CSRF token, not authentication tokens. Unauthenticated access is rejected on logout, but no business-resource APIs exist. Admin/Staff permission classes pass tests through test-only views, but are not attached to real resource endpoints.
+- **Completed:** Added reusable business-scoped DRF permissions: `IsBusinessMember` permits Admin/Staff memberships and `IsBusinessAdmin` permits only Admin membership for the business ID in the URL. Six request-level tests cover anonymous, non-member, cross-business, Staff/Admin, and missing-business-ID cases. Six permission tests plus seven existing login/logout tests passed; Django's system check reported no issues. No business-resource endpoints exist yet, so applying these checks to real feature APIs and scoping their querysets remains future work.
+- **Completed:** Added authenticated `POST /api/accounts/logout/` for the Django session strategy. It is CSRF-protected, calls Django logout to flush the current session, and returns `204`; other browser/device sessions are unaffected. Seven focused login/logout tests passed on an isolated PostgreSQL test database.
+- **Completed:** Implemented session-cookie login at `GET`/`POST /api/accounts/login/`. GET provides a CSRF token; POST authenticates username/password through Django, rejects inactive users with a generic 401, establishes a session, and returns safe user/membership details. CSRF is enforced. Four focused login tests passed on an isolated PostgreSQL test database.
+- **Completed:** Implemented public owner registration at `POST /api/accounts/register/`. The endpoint validates username, optional email, password, and business name; creates the custom User, Business, and initial Admin membership atomically; rejects client-supplied role/business IDs; and returns safe details without a token. A temporary isolated API smoke test verified successful registration, creation of the Admin membership, and a `201` response. The current accounts test files do not include persistent registration-specific tests.
+- **Completed:** Added `accounts.User` based on Django's `AbstractUser`, configured `AUTH_USER_MODEL`, placed the custom User in the initial accounts migration, registered it with Django admin, and added focused user/password tests. Django checks and migration consistency passed; two tests passed against an isolated PostgreSQL test database with fresh migrations.
+- **Important database caveat:** The configured local PostgreSQL database had already recorded the old accounts migrations. It still has `auth_user` and no `accounts_user`; it was left untouched. Use a new empty database to apply the updated initial migration; do not expect the old schema to convert automatically.
+- **Completed earlier:** Created initial Django models and migrations for StockFlow's business, membership, inventory, contacts, purchases, sales, and stock movements. Earlier focused model tests used in-memory SQLite. The broader PostgreSQL-backed model test suite remains unrun.
 - **Completed:** Verified the configured local PostgreSQL connection using Django's `check --database default` and a read-only `SELECT 1`. Documented the repeatable check in the README; this does not verify a complete local application run or PostgreSQL-backed model tests.
 - **Previously completed:** Configured Django's secret key, debug flag, allowed hosts, and existing database settings through environment configuration; documented setup/security behavior and verified parsing plus Django's system check.
 - **Ongoing practice:** At task start, record the work in progress here. At completion, update this handoff with verified code/doc changes, checks, and remaining work. Keep it consistent with every project document, but use the detailed documents as the source of truth rather than duplicating them.
 
 ## Current state
 
-- The project has seven business-focused Django apps. Initial models exist in `accounts` (`Business`, `BusinessMembership` linked to Django's built-in User), `inventory` (`Category`, `Product`, `StockMovement`), `suppliers`, `customers`, and `orders` (`Purchase`, `PurchaseItem`, `Sale`, `SaleItem`). `analytics` and `ai_assistant` remain scaffolds.
+- The project has seven business-focused Django apps. `accounts` defines a custom `User` based on `AbstractUser`, plus `Business` and `BusinessMembership`; the membership links users to businesses and stores Admin/Staff roles. Initial models also exist in `inventory` (`Category`, `Product`, `StockMovement`), `suppliers`, `customers`, and `orders` (`Purchase`, `PurchaseItem`, `Sale`, `SaleItem`). `analytics` and `ai_assistant` remain scaffolds.
+- `AUTH_USER_MODEL` is `accounts.User`. The custom User is created in the initial accounts migration. The configured local PostgreSQL database still records the earlier migration history (`auth_user` exists and `accounts_user` does not) and was not reset; use a new empty database to apply the updated initial migration.
 - Initial migrations and database constraints cover membership uniqueness/role, business-scoped SKU uniqueness, nonnegative product stock/reorder level, positive transaction quantities, nonnegative prices, and the stock-movement source/sign rule. Product quantity is stored and movements link to purchase/sale line items.
-- Model `clean()` methods validate cross-business references, but Django `save()` does not call `full_clean()` automatically. Future API/service code must invoke validation or provide equivalent enforcement. Transaction workflows, atomic stock synchronization, authorization, APIs, and reports are not implemented.
+- Model `clean()` methods validate cross-business references, but Django `save()` does not call `full_clean()` automatically. Future API/service code must invoke validation or provide equivalent enforcement. Reusable membership/role permission checks exist, but no business-resource APIs apply them yet. Transaction workflows, atomic stock synchronization, business APIs, and reports are not implemented.
 - Planned stack: React frontend, Django REST Framework backend, PostgreSQL database.
 - Planned backend style: modular monolith, organized around business responsibilities.
-- Django loads `SECRET_KEY` (required), `DEBUG` (strict `true`/`false`, default `false`), `ALLOWED_HOSTS` (comma-separated), and database settings from environment variables, including `backend/.env`. `backend/.env.example` provides placeholders; the actual local `.env` is ignored by Git.
-- Django's system check passed with environment overrides. Environment parsing was verified for true/false values, comma-separated hosts, invalid `DEBUG`, and a missing `SECRET_KEY`. The configured local PostgreSQL connection passed `check --database default` and a read-only `SELECT 1`; a complete local run workflow and PostgreSQL-backed model test suite have not been verified.
+- Django loads `SECRET_KEY` (required), `DEBUG` (strict `true`/`false`, default `false`), `ALLOWED_HOSTS` (comma-separated), and database settings from environment variables, including `backend/.env`. `backend/.env.example` provides placeholders; the actual local `.env` is ignored by Git. DRF uses Django session authentication; login is CSRF-protected and JWT is not currently used.
+- Django's system check passed with environment overrides. Environment parsing was verified for true/false values, comma-separated hosts, invalid `DEBUG`, and a missing `SECRET_KEY`. The configured local PostgreSQL connection passed `check --database default` and a read-only `SELECT 1`. The current full Django test suite passed 13 tests (six permission and seven session login/logout tests); a separate temporary isolated registration smoke test also passed. The current test files do not include persistent registration or custom-user tests.
 
 ## Product purpose and users
 
@@ -50,7 +58,7 @@ Roles belong to a user's `BusinessMembership`, not globally to the User. A perso
 
 Browser/React sends HTTPS JSON requests to Django REST Framework. The backend authenticates the user, checks membership and role permissions, validates input, applies business rules, and uses the Django ORM to read/write PostgreSQL. The browser is untrusted; authorization, business rules, and data isolation are enforced by the backend.
 
-The initial model layer is implemented across accounts, inventory, suppliers, customers, and orders. Business and membership models are assigned to `accounts`; analytics and the later AI assistant remain scaffolds. APIs and business workflows are not implemented.
+The initial model layer is implemented across accounts, inventory, suppliers, customers, and orders. `accounts.User` is the configured custom user; Business and membership models are also assigned to `accounts`. Owner registration and session login/logout are implemented in `accounts`. Reusable business-membership/Admin permission checks are implemented, but no business-resource endpoints apply them yet. Analytics and the later AI assistant remain scaffolds, and business workflows are not implemented.
 
 ## Conceptual data model
 
@@ -93,7 +101,7 @@ The docs define planned checks only. Do not claim features pass until code and t
 ## Open decisions to preserve
 
 - Exact Admin-editable business settings and owner signup details.
-- Authentication/token strategy and production frontend/API origin arrangement.
+- Production frontend/API origin, session-cookie, and CSRF trusted-origin configuration.
 - Archive/restore behavior for records referenced by transactions.
 - Reporting periods and currency.
 - Returns, cancellations, damaged stock, and manual stock adjustments.
@@ -113,6 +121,7 @@ Do not silently resolve these during coding. Raise a concise decision request wh
 - `docs/02-architecture/system-architecture.md`: modular monolith, Mermaid request-flow diagram, boundaries, and deployment direction.
 - `docs/03-database-design/database-design.md`: initial Django model mapping, conceptual ER diagram, relationships, implemented constraints, limitations, and remaining schema decisions.
 - `docs/04-learning-journal/day-01.md`: historical Day 1 planning journal; its statement that no application code existed predates the current app scaffolding.
+- `docs/04-learning-journal/day-03.md`: custom User foundation, verification, local database migration caveat, and remaining authentication work.
 
 ## Working style for AI-assisted sessions
 

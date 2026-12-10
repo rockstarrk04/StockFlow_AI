@@ -4,7 +4,7 @@ StockFlow AI is a planned inventory and business operations platform for small b
 
 ## Status
 
-**Initial data-model phase complete.** The Django project now has models for businesses and memberships, inventory, suppliers, customers, purchases, sales, and stock movements. API endpoints and the business workflows that create transactions and update stock are still to be implemented; the features below describe the intended MVP, not completed functionality.
+**Initial data models, owner registration, session authentication, and reusable role permission checks are in place.** Registration creates a user, a business, and its initial Admin membership. Login and logout use Django sessions. No business-resource API endpoints exist yet, so future endpoints still need to apply the permission checks and scope their data queries; transaction workflows and reporting are also still to be implemented.
 
 ## Who it is for
 
@@ -38,6 +38,7 @@ The backend is planned as a modular monolith: one Django application organized i
 - [Database design and ER diagram](docs/03-database-design/database-design.md)
 - [Day 1 learning journal](docs/04-learning-journal/day-01.md)
 - [Day 2 learning journal](docs/04-learning-journal/day-02.md)
+- [Day 3 learning journal](docs/04-learning-journal/day-03.md)
 
 ## Getting started
 
@@ -61,7 +62,21 @@ Set the database variables to match your local PostgreSQL configuration. `DEBUG`
 
 The `.env` file is ignored by Git. Keep real secrets and database passwords there locally or in deployment secret configuration, and never put them in `.env.example`.
 
-The initial Django model layer and migration files exist. Run the checks below from the intended Python environment to verify the configured PostgreSQL connection; this does not verify a complete application run or PostgreSQL-backed model test suite.
+The custom `accounts.User` model is configured and included in the initial accounts migration. The existing local database was migrated before this change and still has the old schema; do not expect a regular `migrate` to convert it. To use the new model locally, point `DB_NAME` at a new empty PostgreSQL database and run `python manage.py migrate` from `backend`. The old database is left untouched. Focused custom-user, registration, and session-login tests passed on separate test databases; migration consistency checks also passed.
+
+### Register a business owner
+
+The public registration endpoint is `POST /api/accounts/register/`. Send a JSON body with `username`, `password`, `business_name`, and optionally `email`. Django's configured password validators apply. The server creates the user, business, and Admin membership together; it does not accept a client-selected role or business ID, and it does not issue a login token.
+
+Successful requests return `201 Created` with the new user, business, and `admin` role. Validation errors return `400 Bad Request`; the password is never included in the response.
+
+### Log in
+
+The login endpoint is `POST /api/accounts/login/`. First, send `GET /api/accounts/login/` to obtain a CSRF token and cookie. Then submit JSON containing `username` and `password`, including the token in the `X-CSRFToken` header. On success, the server sets a Django session cookie and returns safe user and business-membership details plus a refreshed CSRF token. Invalid credentials return a generic `401 Unauthorized`; no JWT is issued.
+
+### Log out
+
+Send `POST /api/accounts/logout/` with the current session cookie and a valid `X-CSRFToken` header. The endpoint returns `204 No Content` and invalidates that browser session. Other sessions on other browsers or devices are not affected.
 
 ### Verify the PostgreSQL connection
 
