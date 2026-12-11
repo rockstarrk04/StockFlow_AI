@@ -609,6 +609,176 @@ class OrderCreationAPITests(APITestCase):
         self.assertFalse(StockMovement.objects.exists())
 
 
+class OrderReadAPITests(APITestCase):
+    def setUp(self):
+        user_model = get_user_model()
+        self.admin = user_model.objects.create_user(username='order-read-admin')
+        self.staff = user_model.objects.create_user(username='order-read-staff')
+        self.outsider = user_model.objects.create_user(username='order-read-outsider')
+        self.business = Business.objects.create(name='Read Orders Business')
+        self.other_business = Business.objects.create(name='Other Read Orders Business')
+        BusinessMembership.objects.create(
+            user=self.admin,
+            business=self.business,
+            role=BusinessMembership.Role.ADMIN,
+        )
+        BusinessMembership.objects.create(
+            user=self.staff,
+            business=self.business,
+            role=BusinessMembership.Role.STAFF,
+        )
+        self.supplier = Supplier.objects.create(
+            business=self.business,
+            name='Morning Roasters',
+        )
+        self.customer = Customer.objects.create(
+            business=self.business,
+            name='Downtown Cafe',
+        )
+        self.product = Product.objects.create(
+            business=self.business,
+            name='Espresso Beans',
+            sku='ESP-01',
+            quantity_on_hand=Decimal('10.000'),
+        )
+        self.other_product = Product.objects.create(
+            business=self.other_business,
+            name='Other Beans',
+            sku='OTH-01',
+            quantity_on_hand=Decimal('10.000'),
+        )
+        self.purchase = create_purchase(
+            business=self.business,
+            supplier=self.supplier,
+            items=[{
+                'product': self.product,
+                'quantity': Decimal('2.500'),
+                'unit_cost': Decimal('4.00'),
+            }],
+        )
+        self.other_purchase = create_purchase(
+            business=self.other_business,
+            supplier=None,
+            items=[{
+                'product': self.other_product,
+                'quantity': Decimal('1.000'),
+                'unit_cost': Decimal('5.00'),
+            }],
+        )
+        self.sale = create_sale(
+            business=self.business,
+            customer=self.customer,
+            items=[{
+                'product': self.product,
+                'quantity': Decimal('1.500'),
+                'unit_price': Decimal('8.00'),
+            }],
+        )
+        self.other_sale = create_sale(
+            business=self.other_business,
+            customer=None,
+            items=[{
+                'product': self.other_product,
+                'quantity': Decimal('1.000'),
+                'unit_price': Decimal('9.00'),
+            }],
+        )
+        self.purchase_list_url = reverse(
+            'business-purchase-list',
+            kwargs={'business_id': self.business.pk},
+        )
+        self.sale_list_url = reverse(
+            'business-sale-list',
+            kwargs={'business_id': self.business.pk},
+        )
+        self.client.force_authenticate(user=self.staff)
+
+    def test_purchase_and_sale_lists_are_scoped_and_include_totals(self):
+        purchase_response = self.client.get(self.purchase_list_url)
+        sale_response = self.client.get(self.sale_list_url)
+
+        self.assertEqual(purchase_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(purchase_response.data['count'], 1)
+        purchase_row = purchase_response.data['results'][0]
+        self.assertEqual(purchase_row['id'], self.purchase.pk)
+        self.assertEqual(purchase_row['supplier_name'], 'Morning Roasters')
+        self.assertEqual(purchase_row['item_count'], 1)
+        self.assertEqual(purchase_row['total_amount'], '10.00')
+        self.assertEqual(
+            purchase_row['items'][0]['product_name'],
+            'Espresso Beans',
+        )
+        self.assertEqual(purchase_row['items'][0]['product_sku'], 'ESP-01')
+        self.assertEqual(purchase_row['items'][0]['line_total'], '10.00')
+
+        self.assertEqual(sale_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(sale_response.data['count'], 1)
+        sale_row = sale_response.data['results'][0]
+        self.assertEqual(sale_row['id'], self.sale.pk)
+        self.assertEqual(sale_row['customer_name'], 'Downtown Cafe')
+        self.assertEqual(sale_row['item_count'], 1)
+        self.assertEqual(sale_row['total_amount'], '12.00')
+        self.assertEqual(sale_row['items'][0]['line_total'], '12.00')
+
+    def test_transaction_detail_and_search_filter_work_and_isolate_businesses(self):
+        detail_response = self.client.get(
+            reverse(
+                'business-purchase-detail',
+                kwargs={'business_id': self.business.pk, 'pk': self.purchase.pk},
+            ),
+        )
+        cross_business_detail = self.client.get(
+            reverse(
+                'business-sale-detail',
+                kwargs={'business_id': self.business.pk, 'pk': self.other_sale.pk},
+            ),
+        )
+        search_match = self.client.get(
+            self.sale_list_url,
+            {'search': 'Downtown'},
+        )
+        search_miss = self.client.get(
+            self.sale_list_url,
+            {'search': 'Nonexistent'},
+        )
+
+        self.assertEqual(detail_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(detail_response.data['id'], self.purchase.pk)
+        self.assertEqual(cross_business_detail.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertEqual(search_match.data['count'], 1)
+        self.assertEqual(search_miss.data['count'], 0)
+
+    def test_nonmember_and_anonymous_cannot_list_or_retrieve_orders(self):
+        self.client.force_authenticate(user=self.outsider)
+        outsider_response = self.client.get(self.purchase_list_url)
+
+        self.client.force_authenticate(user=None)
+        anon_response = self.client.get(self.sale_list_url)
+
+        self.assertEqual(outsider_response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(anon_response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_transactions_cannot_be_edited_or_deleted(self):
+        self.client.force_authenticate(user=self.admin)
+        purchase_detail_url = reverse(
+            'business-purchase-detail',
+            kwargs={'business_id': self.business.pk, 'pk': self.purchase.pk},
+        )
+        sale_detail_url = reverse(
+            'business-sale-detail',
+            kwargs={'business_id': self.business.pk, 'pk': self.sale.pk},
+        )
+
+        self.assertEqual(
+            self.client.patch(purchase_detail_url, {}, format='json').status_code,
+            status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+        self.assertEqual(
+            self.client.delete(sale_detail_url).status_code,
+            status.HTTP_405_METHOD_NOT_ALLOWED,
+        )
+
+
 @skipUnless(
     connection.vendor == 'postgresql',
     'Concurrent row-lock behavior must be tested on PostgreSQL.',

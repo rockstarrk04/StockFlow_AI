@@ -9,7 +9,13 @@ import DashboardPage from '../pages/DashboardPage.jsx'
 import LoginPage from '../pages/LoginPage.jsx'
 import ProductFormPage from '../pages/ProductFormPage.jsx'
 import ProductsPage from '../pages/ProductsPage.jsx'
+import PurchaseDetailPage from '../pages/PurchaseDetailPage.jsx'
+import PurchaseFormPage from '../pages/PurchaseFormPage.jsx'
+import PurchasesPage from '../pages/PurchasesPage.jsx'
 import RegisterPage from '../pages/RegisterPage.jsx'
+import SaleDetailPage from '../pages/SaleDetailPage.jsx'
+import SaleFormPage from '../pages/SaleFormPage.jsx'
+import SalesPage from '../pages/SalesPage.jsx'
 import SuppliersPage from '../pages/SuppliersPage.jsx'
 
 function NotFoundPage() {
@@ -48,6 +54,12 @@ export default function App() {
             <Route path="/categories" element={<CategoriesPage />} />
             <Route path="/suppliers" element={<SuppliersPage />} />
             <Route path="/customers" element={<CustomersPage />} />
+            <Route path="/purchases" element={<PurchasesPage />} />
+            <Route path="/purchases/new" element={<PurchaseFormPage />} />
+            <Route path="/purchases/:purchaseId" element={<PurchaseDetailPage />} />
+            <Route path="/sales" element={<SalesPage />} />
+            <Route path="/sales/new" element={<SaleFormPage />} />
+            <Route path="/sales/:saleId" element={<SaleDetailPage />} />
           </Route>
         </Route>
         <Route path="*" element={<NotFoundPage />} />

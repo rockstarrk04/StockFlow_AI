@@ -1,13 +1,13 @@
 import { apiRequest } from './api.js'
 
-function requireBusinessId(businessId) {
+export function requireBusinessId(businessId) {
   if (businessId === null || businessId === undefined || businessId === '') {
     throw new Error('Select a business before loading or saving records.')
   }
   return businessId
 }
 
-function requireCsrfToken(csrfToken) {
+export function requireCsrfToken(csrfToken) {
   if (!csrfToken) {
     throw new Error(
       'A CSRF token is unavailable. Refresh your session and try again.',
@@ -71,4 +71,28 @@ export function createBusinessResourceClient(resourceName) {
       })
     },
   }
+}
+
+export async function listAllActiveRecords(
+  resourceClient,
+  businessId,
+  requestOptions = {},
+) {
+  const records = []
+  let page = 1
+
+  while (true) {
+    const data = await resourceClient.list(
+      businessId,
+      { is_archived: 'false', page, page_size: 100 },
+      requestOptions,
+    )
+    records.push(...(data.results || []))
+    if (!data.next) {
+      break
+    }
+    page += 1
+  }
+
+  return records
 }

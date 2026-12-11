@@ -15,7 +15,15 @@ class ApiDocumentationTests(APITestCase):
             response.data['paths'],
         )
         self.assertIn(
+            '/api/businesses/{business_id}/purchases/{id}/',
+            response.data['paths'],
+        )
+        self.assertIn(
             '/api/businesses/{business_id}/sales/',
+            response.data['paths'],
+        )
+        self.assertIn(
+            '/api/businesses/{business_id}/sales/{id}/',
             response.data['paths'],
         )
 
