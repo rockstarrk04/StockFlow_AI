@@ -628,6 +628,11 @@ a {
   background: #fffaeb;
 }
 
+.status-pill-danger {
+  color: #b42318;
+  background: #fef3f2;
+}
+
 .loading-state,
 .table-empty-state {
   padding: 28px 16px;

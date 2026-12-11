@@ -4,6 +4,7 @@ import {
   downloadInventoryReportCsv,
   downloadSalesReportCsv,
   getDashboardAnalytics,
+  getDemandForecast,
   getInventoryReport,
   getSalesReport,
 } from './analytics.js'
@@ -15,6 +16,7 @@ test('analytics service helpers require an active businessId', () => {
     () => downloadInventoryReportCsv(''),
     () => getSalesReport(null),
     () => downloadSalesReportCsv(undefined),
+    () => getDemandForecast(null),
   ]) {
     assert.throws(fn, /Select a business before loading or saving records\./)
   }

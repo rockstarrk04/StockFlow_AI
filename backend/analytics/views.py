@@ -5,8 +5,15 @@ from rest_framework.views import APIView
 
 from accounts.permissions import IsBusinessAdmin
 
+from .forecasting import (
+    DEFAULT_FORECAST_DAYS,
+    DEFAULT_LOOKBACK_DAYS,
+    get_demand_forecast,
+    parse_positive_int_param,
+)
 from .serializers import (
     DashboardAnalyticsSerializer,
+    DemandForecastSerializer,
     InventoryReportSerializer,
     SalesReportSerializer,
 )
@@ -172,4 +179,48 @@ class SalesReportExportView(APIView):
             f'business-{business_id}-sales-report.csv',
             headers,
             rows,
+        )
+
+
+class DemandForecastView(APIView):
+    permission_classes = [IsBusinessAdmin]
+
+    @extend_schema(
+        parameters=[
+            OpenApiParameter(
+                name='lookback_days',
+                type=OpenApiTypes.INT,
+                location=OpenApiParameter.QUERY,
+                required=False,
+            ),
+            OpenApiParameter(
+                name='forecast_days',
+                type=OpenApiTypes.INT,
+                location=OpenApiParameter.QUERY,
+                required=False,
+            ),
+        ],
+        responses={200: DemandForecastSerializer},
+    )
+    def get(self, request, business_id):
+        lookback_days = parse_positive_int_param(
+            request.query_params,
+            'lookback_days',
+            DEFAULT_LOOKBACK_DAYS,
+            min_value=1,
+            max_value=365,
+        )
+        forecast_days = parse_positive_int_param(
+            request.query_params,
+            'forecast_days',
+            DEFAULT_FORECAST_DAYS,
+            min_value=1,
+            max_value=90,
+        )
+        return Response(
+            get_demand_forecast(
+                business_id,
+                lookback_days=lookback_days,
+                forecast_days=forecast_days,
+            ),
         )

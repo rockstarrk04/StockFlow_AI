@@ -245,6 +245,7 @@ All paths below require an authenticated **Admin** membership (`IsBusinessAdmin`
 | `GET` | `/api/businesses/{{business_id}}/analytics/inventory-report/export/` | Download inventory report as CSV | Optional `low_stock_only` (`true` or `false`). |
 | `GET` | `/api/businesses/{{business_id}}/analytics/sales-report/` | Period sales totals, product breakdown, and sale rows | Optional `start_date` and `end_date` (`YYYY-MM-DD`). |
 | `GET` | `/api/businesses/{{business_id}}/analytics/sales-report/export/` | Download sales report as CSV | Optional `start_date` and `end_date` (`YYYY-MM-DD`). |
+| `GET` | `/api/businesses/{{business_id}}/analytics/forecast/` | Advisory moving-average demand forecast and reorder quantities | Optional `lookback_days` (`1–365`, default `30`) and `forecast_days` (`1–90`, default `14`). Read-only. |
 
 ## API schema and interactive documentation
 

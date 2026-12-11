@@ -42,3 +42,12 @@ export function downloadSalesReportCsv(businessId, params = {}) {
     `business-${id}-sales-report.csv`,
   )
 }
+
+export function getDemandForecast(businessId, params = {}, requestOptions = {}) {
+  const id = requireBusinessId(businessId)
+  const query = buildQueryString(params)
+  return apiRequest(
+    `businesses/${id}/analytics/forecast/${query}`,
+    requestOptions,
+  )
+}

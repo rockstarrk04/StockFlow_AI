@@ -6,6 +6,7 @@ import AuthLayout from '../layouts/AuthLayout.jsx'
 import CategoriesPage from '../pages/CategoriesPage.jsx'
 import CustomersPage from '../pages/CustomersPage.jsx'
 import DashboardPage from '../pages/DashboardPage.jsx'
+import ForecastPage from '../pages/ForecastPage.jsx'
 import LoginPage from '../pages/LoginPage.jsx'
 import ProductFormPage from '../pages/ProductFormPage.jsx'
 import ProductsPage from '../pages/ProductsPage.jsx'
@@ -62,6 +63,7 @@ export default function App() {
             <Route path="/sales/new" element={<SaleFormPage />} />
             <Route path="/sales/:saleId" element={<SaleDetailPage />} />
             <Route path="/reports" element={<ReportsPage />} />
+            <Route path="/forecast" element={<ForecastPage />} />
           </Route>
         </Route>
         <Route path="*" element={<NotFoundPage />} />

@@ -85,3 +85,48 @@ class SalesReportSerializer(serializers.Serializer):
     total_revenue = serializers.DecimalField(max_digits=16, decimal_places=2)
     product_breakdown = TopSellingProductSerializer(many=True)
     sales = SalesReportOrderRowSerializer(many=True)
+
+
+class DemandForecastItemSerializer(serializers.Serializer):
+    product_id = serializers.IntegerField()
+    name = serializers.CharField()
+    sku = serializers.CharField()
+    category_name = serializers.CharField()
+    current_stock = serializers.DecimalField(max_digits=14, decimal_places=3)
+    reorder_level = serializers.DecimalField(max_digits=14, decimal_places=3)
+    sold_in_window = serializers.DecimalField(max_digits=16, decimal_places=3)
+    avg_daily_demand = serializers.DecimalField(max_digits=14, decimal_places=3)
+    estimated_demand = serializers.DecimalField(max_digits=14, decimal_places=3)
+    projected_shortfall = serializers.DecimalField(max_digits=14, decimal_places=3)
+    days_of_stock_left = serializers.DecimalField(
+        max_digits=12,
+        decimal_places=1,
+        allow_null=True,
+    )
+    stockout_risk = serializers.ChoiceField(choices=['high', 'medium', 'low'])
+    recommended_reorder_qty = serializers.DecimalField(
+        max_digits=14,
+        decimal_places=3,
+    )
+
+
+class DemandForecastSerializer(serializers.Serializer):
+    advisory_only = serializers.BooleanField()
+    method = serializers.CharField()
+    lookback_days = serializers.IntegerField()
+    forecast_days = serializers.IntegerField()
+    window_start = serializers.DateField()
+    window_end = serializers.DateField()
+    total_products = serializers.IntegerField()
+    high_risk_count = serializers.IntegerField()
+    at_risk_count = serializers.IntegerField()
+    products_needing_reorder = serializers.IntegerField()
+    total_estimated_demand = serializers.DecimalField(
+        max_digits=16,
+        decimal_places=3,
+    )
+    total_recommended_reorder_qty = serializers.DecimalField(
+        max_digits=16,
+        decimal_places=3,
+    )
+    items = DemandForecastItemSerializer(many=True)
