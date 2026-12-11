@@ -31,7 +31,7 @@ The frontend source is organized under `frontend/src/`: `app/` owns routing, `pa
 
 Login and registration pages use the existing session-based account API and have responsive form layouts.
 
-The dashboard has a responsive shell and an empty state; it does not display invented metrics while dashboard data is unavailable from the backend.
+The dashboard has a responsive shell and an empty state; it does not display invented metrics while dashboard data is unavailable from the backend. Its route requires a verified session, and its Sign out control ends that session through Django. For users with multiple business memberships, the dashboard provides an active-business selector and filters navigation using the selected membership role; backend permissions remain authoritative. Role-specific frontend destinations will be added with their pages.
 
 The backend is planned as a modular monolith: one Django application organized into business-focused modules. The browser communicates with the API; the backend enforces authorization and inventory rules and uses PostgreSQL for persistent data.
 
@@ -63,7 +63,7 @@ npm.cmd ci
 npm.cmd run dev
 ```
 
-Use the local URL printed by Vite. To check the frontend, run `npm.cmd run build` and `npm.cmd run lint` from `frontend`. See the [frontend README](frontend/README.md) for details.
+Use the local URL printed by Vite. To check the frontend, run `npm.cmd run build`, `npm.cmd run lint`, and `npm.cmd test` from `frontend`. See the [frontend README](frontend/README.md) for details.
 
 To use the Login and Register forms, also run Django at `http://127.0.0.1:8000` in another terminal. Vite proxies frontend `/api` requests to that server.
 
@@ -124,6 +124,8 @@ For Postman setup, request methods, required fields, query parameters, and examp
 ### Log in
 
 The login endpoint is `POST /api/accounts/login/`. First, send `GET /api/accounts/login/` to obtain a CSRF token and cookie. Then submit JSON containing `username` and `password`, including the token in the `X-CSRFToken` header. On success, the server sets a Django session cookie and returns safe user and business-membership details plus a refreshed CSRF token. Invalid credentials return a generic `401 Unauthorized`; no JWT is issued.
+
+To restore or verify an existing browser session, call `GET /api/accounts/me/` with the session cookie. It returns the signed-in user's safe details, ordered business memberships, and a CSRF token; an unauthenticated request is rejected. The React `AuthProvider` makes this request on app startup and stores the result in memory, so a page refresh restores client-side auth state without storing credentials in local storage.
 
 ### Log out
 

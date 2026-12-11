@@ -23,7 +23,7 @@ The source folders separate route setup, pages, layouts, shared components, and 
 
 ## 5. Current Scope
 
-Login and registration forms are connected to the existing Django endpoints and show loading, server validation, and error states. Successful registration returns to Login with a confirmation; it does not log the new user in. Successful login creates a session and navigates to Dashboard. The dashboard has a responsive header/sidebar shell and shows an empty state instead of fabricated metrics because no summary endpoint exists yet. The dashboard route is not protected, and client-side session restoration is unavailable without a current-user endpoint.
+Login and registration forms are connected to the existing Django endpoints and show loading, server validation, and error states. Successful registration returns to Login with a confirmation; it does not log the new user in. Successful login creates a session and navigates to Dashboard. The dashboard has a responsive header/sidebar shell and shows an empty state instead of fabricated metrics because no summary endpoint exists yet. Day 9 adds client-side session restoration through an auth context and a current-session endpoint; the dashboard route remains unprotected.
 
 ## 6. Run and Verify
 
