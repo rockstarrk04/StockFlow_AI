@@ -104,13 +104,21 @@ The implemented owner-registration endpoint is `POST /api/accounts/register/`. I
 
 Session login uses `GET /api/accounts/login/` to obtain a CSRF token and cookie, then `POST /api/accounts/login/` with `username`, `password`, and the `X-CSRFToken` header. Valid credentials establish a Django session and return safe user and business-membership details. Invalid credentials return a generic `401 Unauthorized`; missing or invalid CSRF protection is rejected. JWT is not used by this login flow.
 
+An authenticated `GET /api/accounts/me/` verifies the current session and returns the signed-in user's safe details, business memberships, and a CSRF token. The frontend calls it on startup to restore in-memory auth state after a page refresh; it does not persist credentials in local storage.
+
 Logout uses authenticated, CSRF-protected `POST /api/accounts/logout/`. It invalidates the current Django session and returns `204 No Content`; other sessions are unaffected.
+
+The frontend protects `/dashboard` while session state is loading and redirects visitors without an authenticated user to Login. The dashboard Sign out action posts to the logout endpoint with the current CSRF token; after success it clears in-memory auth state and returns to Login. A failed logout is reported without showing a false success.
+
+For users with multiple business memberships, the dashboard allows selection of an active business and filters navigation entries by that membership's `admin` or `staff` role. Navigation visibility is not authorization: backend permission checks continue to enforce access. At present, Overview is shared and role-specific links are deferred until their frontend routes exist.
 
 ## Core acceptance checks
 
 - A valid owner-registration request creates one User, one Business, and one Admin membership and returns `201 Created`; invalid input returns `400 Bad Request` without creating partial records.
 - A valid session-login request establishes a Django session; invalid credentials produce the same generic `401 Unauthorized` response for unknown users and incorrect passwords, and requests without valid CSRF protection are rejected.
 - A valid logout request clears the current session and returns `204 No Content`; unauthenticated or CSRF-invalid requests are rejected.
+- A signed-out visitor cannot render the dashboard; a successful dashboard logout clears frontend auth state and returns to Login.
+- Navigation filtering uses the active membership role; Admin and Staff both retain access to shared Overview navigation.
 - An unauthenticated request to a protected operation is rejected.
 - A Staff user cannot assign roles, manage business settings, archive records, or access Admin-only reports.
 - A user cannot read or change another business's records by changing an object ID or request data.

@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useAuth } from '../app/useAuth.js'
 import FormField from '../components/FormField.jsx'
 import { getApiFieldError } from '../services/api.js'
-import { loginWithPassword } from '../services/auth.js'
 
 export default function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
+  const { signIn } = useAuth()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [formError, setFormError] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
@@ -25,7 +26,7 @@ export default function LoginPage() {
     }
 
     try {
-      await loginWithPassword(credentials)
+      await signIn(credentials)
       navigate('/dashboard', { replace: true })
     } catch (error) {
       const usernameError = getApiFieldError(error, 'username')

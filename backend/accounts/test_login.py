@@ -24,6 +24,7 @@ class LoginAPITests(APITestCase):
         )
         self.login_url = reverse('accounts:login')
         self.logout_url = reverse('accounts:logout')
+        self.current_session_url = reverse('accounts:current-session')
 
     def get_csrf_token(self):
         response = self.client.get(self.login_url)
@@ -64,6 +65,60 @@ class LoginAPITests(APITestCase):
         )
         self.assertNotIn('password', response.data)
         self.assertNotIn('access', response.data)
+
+    def test_current_session_returns_authenticated_user_and_memberships(self):
+        self.login_client()
+        second_business = Business.objects.create(name='Second Market')
+        BusinessMembership.objects.create(
+            user=self.user,
+            business=second_business,
+            role=BusinessMembership.Role.STAFF,
+        )
+
+        response = self.client.get(self.current_session_url)
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.data['user'],
+            {
+                'id': self.user.pk,
+                'username': self.user.get_username(),
+                'email': self.user.email,
+            },
+        )
+        self.assertEqual(
+            response.data['memberships'],
+            [
+                {
+                    'business_id': self.business.pk,
+                    'business_name': self.business.name,
+                    'role': BusinessMembership.Role.ADMIN,
+                },
+                {
+                    'business_id': second_business.pk,
+                    'business_name': second_business.name,
+                    'role': BusinessMembership.Role.STAFF,
+                },
+            ],
+        )
+        self.assertIsInstance(response.data['csrf_token'], str)
+        self.assertTrue(response.data['csrf_token'])
+        self.assertNotIn('password', response.data['user'])
+
+    def test_current_session_rejects_anonymous_request(self):
+        response = self.client.get(self.current_session_url)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_current_session_rejects_expired_session(self):
+        self.login_client()
+        session = self.client.session
+        session.set_expiry(-1)
+        session.save()
+
+        response = self.client.get(self.current_session_url)
+
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
     def test_invalid_credentials_return_generic_unauthorized_response(self):
         csrf_token = self.get_csrf_token()
@@ -138,6 +193,11 @@ class LoginAPITests(APITestCase):
         self.assertNotIn('_auth_user_id', self.client.session)
         self.assertIn('sessionid', response.cookies)
         self.assertEqual(response.cookies['sessionid'].value, '')
+        current_session_response = self.client.get(self.current_session_url)
+        self.assertEqual(
+            current_session_response.status_code,
+            status.HTTP_403_FORBIDDEN,
+        )
 
     def test_logout_requires_an_authenticated_session(self):
         csrf_token = self.get_csrf_token()

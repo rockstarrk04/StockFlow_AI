@@ -1,4 +1,6 @@
 import { Link, Navigate, Route, Routes } from 'react-router-dom'
+import { useAuth } from './useAuth.js'
+import ProtectedRoute from './ProtectedRoute.jsx'
 import DashboardLayout from '../layouts/DashboardLayout.jsx'
 import AuthLayout from '../layouts/AuthLayout.jsx'
 import DashboardPage from '../pages/DashboardPage.jsx'
@@ -16,17 +18,29 @@ function NotFoundPage() {
 }
 
 export default function App() {
+  const { verificationError } = useAuth()
+
   return (
-    <Routes>
-      <Route path="/" element={<Navigate to="/login" replace />} />
-      <Route element={<AuthLayout />}>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-      </Route>
-      <Route element={<DashboardLayout />}>
-        <Route path="/dashboard" element={<DashboardPage />} />
-      </Route>
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+    <>
+      {verificationError && (
+        <p className="form-feedback form-feedback-error" role="alert">
+          We could not verify your saved sign-in. Check your connection and
+          refresh the page, or sign in again.
+        </p>
+      )}
+      <Routes>
+        <Route path="/" element={<Navigate to="/login" replace />} />
+        <Route element={<AuthLayout />}>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+        </Route>
+        <Route element={<ProtectedRoute />}>
+          <Route element={<DashboardLayout />}>
+            <Route path="/dashboard" element={<DashboardPage />} />
+          </Route>
+        </Route>
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </>
   )
 }

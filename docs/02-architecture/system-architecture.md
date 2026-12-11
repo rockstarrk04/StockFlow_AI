@@ -28,7 +28,7 @@ flowchart LR
     api -->|JSON response| react
 ```
 
-- **React frontend:** Renders screens, collects input, and calls the API. It provides usability validation and displays API results; it is not the authority for permissions or inventory rules. Its `frontend/src/` folders separate route definitions (`app/`), screens (`pages/`), shared shells (`layouts/`), reusable UI (`components/`), and API requests (`services/`). Responsive Login and Register pages use the existing Django session endpoints; registration redirects to Login because it does not create a session. The dashboard has a responsive shell and empty state because summary data is not available. The dashboard route is not protected, and client-side session restoration is not implemented because there is no current-user endpoint.
+- **React frontend:** Renders screens, collects input, and calls the API. It provides usability validation and displays API results; it is not the authority for permissions or inventory rules. Its `frontend/src/` folders separate route definitions and auth state (`app/`), screens (`pages/`), shared shells (`layouts/`), reusable UI (`components/`), and API requests (`services/`). Responsive Login and Register pages use the existing Django session endpoints; registration redirects to Login because it does not create a session. `AuthProvider` restores the in-memory user and memberships from `GET /api/accounts/me/` on startup. The dashboard has a protected route, a responsive shell, and an empty state because summary data is not available; its Sign out control calls Django's session logout endpoint. When multiple memberships exist, users select an active business and navigation entries are filtered by that membership's role. This filtering affects presentation only; backend permissions remain authoritative. The current Overview link is shared, and role-specific destinations await their frontend pages.
 - **Django REST Framework backend:** Authenticates users, enforces role and business access, validates requests, applies business rules, and returns API responses.
 - **PostgreSQL database:** Stores users, business records, transactions, and inventory state with relational constraints and transaction support.
 
@@ -38,7 +38,7 @@ The browser is an untrusted client. Every protected read and write is authorized
 
 The Django backend is organized as a set of business-focused apps. Initial data models are implemented for the core MVP records:
 
-- `accounts`: the custom `User` model (based on Django's `AbstractUser`), businesses, business memberships, owner registration, Django session login/logout, and reusable business membership/Admin DRF permission checks. JWT is not used.
+- `accounts`: the custom `User` model (based on Django's `AbstractUser`), businesses, business memberships, owner registration, Django session login/logout/current-session lookup, and reusable business membership/Admin DRF permission checks. JWT is not used.
 - `inventory`: products, categories, and stock movements. Business-scoped Category and Product ViewSets apply membership permissions and queryset scoping, support search/filtering and pagination, and archive on Admin-only `DELETE`. Product stock is read-only through these catalog endpoints; purchase/sale services change stock and record its movement.
 - `suppliers` and `customers`: business-scoped contact records and CRUD ViewSets. Their endpoints assign the business from trusted serializer context, reject client-supplied business IDs, require a name, support name search and archive filtering, and archive on Admin-only `DELETE`.
 - `orders`: business-scoped purchase and sale creation endpoints and services. They validate active, same-business line items and contacts, then atomically update transaction records, product quantities, and the stock-movement ledger. Sales lock products in ascending ID order and recheck stock while holding those locks.
@@ -64,7 +64,7 @@ The `analytics` and `ai_assistant` apps remain scaffolds without persistent mode
 - The backend is responsible for validation, authorization, and all inventory decisions.
 - Every business-owned query and mutation must be scoped to the authorized business.
 - Django reads its secret key, debug flag, allowed hosts, and database connection values from environment-specific configuration (`backend/.env` locally, deployment environment variables in hosted environments). The local `.env` is ignored by Git; only a placeholder template is committed.
-- Session-cookie login uses CSRF protection. Browser clients first obtain a CSRF token from the login endpoint and send it with the login POST.
+- Session-cookie login uses CSRF protection. Browser clients first obtain a CSRF token from the login endpoint and send it with the login POST. The current-session endpoint verifies the cookie and returns safe account/membership data; React auth state is restored from this response and is not itself an authorization boundary.
 - The future AI integration is a backend client with limited, authorized context. It is read-only and cannot directly change business records.
 - AI-provider calls, Redis/Celery, and Kubernetes are not part of the core MVP request path.
 

@@ -33,12 +33,12 @@ REGISTRATION_RESPONSE_SCHEMA = inline_serializer(
         'role': serializers.ChoiceField(choices=['admin']),
     },
 )
-LOGIN_RESPONSE_SCHEMA = inline_serializer(
-    name='LoginResponse',
+AUTHENTICATED_SESSION_RESPONSE_SCHEMA = inline_serializer(
+    name='AuthenticatedSessionResponse',
     fields={
         'user': USER_RESPONSE_SCHEMA,
         'memberships': inline_serializer(
-            name='LoginMembershipResponse',
+            name='AccountMembershipResponse',
             fields={
                 'business_id': serializers.IntegerField(),
                 'business_name': serializers.CharField(),
@@ -53,6 +53,28 @@ CSRF_RESPONSE_SCHEMA = inline_serializer(
     name='CsrfTokenResponse',
     fields={'csrf_token': serializers.CharField()},
 )
+
+
+def _build_authenticated_session_response(user, request):
+    memberships = user.business_memberships.select_related('business').order_by(
+        'business_id'
+    )
+    return {
+        'user': {
+            'id': user.pk,
+            'username': user.get_username(),
+            'email': user.email,
+        },
+        'memberships': [
+            {
+                'business_id': membership.business_id,
+                'business_name': membership.business.name,
+                'role': membership.role,
+            }
+            for membership in memberships
+        ],
+        'csrf_token': get_token(request),
+    }
 
 
 @extend_schema_view(
@@ -94,7 +116,7 @@ class RegistrationView(APIView):
     ),
     post=extend_schema(
         request=LoginSerializer,
-        responses={200: LOGIN_RESPONSE_SCHEMA},
+        responses={200: AUTHENTICATED_SESSION_RESPONSE_SCHEMA},
     ),
 )
 class LoginView(APIView):
@@ -119,26 +141,27 @@ class LoginView(APIView):
             )
 
         login(request._request, user)
-        memberships = user.business_memberships.select_related('business').order_by(
-            'business_id'
-        )
         return Response(
-            {
-                'user': {
-                    'id': user.pk,
-                    'username': user.get_username(),
-                    'email': user.email,
-                },
-                'memberships': [
-                    {
-                        'business_id': membership.business_id,
-                        'business_name': membership.business.name,
-                        'role': membership.role,
-                    }
-                    for membership in memberships
-                ],
-                'csrf_token': get_token(request._request),
-            },
+            _build_authenticated_session_response(user, request._request),
+            status=status.HTTP_200_OK,
+        )
+
+
+@extend_schema_view(
+    get=extend_schema(
+        request=None,
+        responses={200: AUTHENTICATED_SESSION_RESPONSE_SCHEMA},
+    ),
+)
+class CurrentSessionView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response(
+            _build_authenticated_session_response(
+                request.user,
+                request._request,
+            ),
             status=status.HTTP_200_OK,
         )
 

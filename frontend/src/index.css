@@ -217,9 +217,48 @@ a {
 }
 
 .dashboard-header-link {
+  padding: 0;
+  border: 0;
   color: #46566e;
+  background: transparent;
+  font: inherit;
   font-weight: 600;
   text-decoration: none;
+  cursor: pointer;
+}
+
+.dashboard-header-link:focus-visible {
+  outline: 2px solid #2458a6;
+  outline-offset: 3px;
+}
+
+.dashboard-header-link:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.dashboard-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.dashboard-business-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #46566e;
+  font-size: 0.9rem;
+}
+
+.dashboard-business-picker select {
+  width: min(48vw, 240px);
+  min-width: 120px;
+  padding: 7px 8px;
+  color: #1f2937;
+  background: #fff;
+  border: 1px solid #b9c5d5;
+  border-radius: 6px;
 }
 
 .dashboard-main {
@@ -299,6 +338,7 @@ a {
   }
 
   .dashboard-header {
+    flex-wrap: wrap;
     padding: 16px 20px;
   }
 

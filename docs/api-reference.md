@@ -29,6 +29,7 @@ Registration is public and does not create a login session. Log in after registe
 | `POST` | `/api/accounts/register/` | Create an owner account, business, and initial Admin membership | Required: `username`, `password`, `business_name`. Optional: `email`. |
 | `GET` | `/api/accounts/login/` | Obtain a CSRF token before login | No body. |
 | `POST` | `/api/accounts/login/` | Establish a Django session | Required: `username`, `password`. |
+| `GET` | `/api/accounts/me/` | Verify and restore the current session | No body. Requires an authenticated session. |
 | `POST` | `/api/accounts/logout/` | End the current session | No body. Requires an authenticated session and CSRF token. |
 
 ### Register
@@ -75,6 +76,15 @@ X-CSRFToken: {{csrf_token}}
 ```
 
 Expected success: `200 OK`, a Django session cookie, and a response containing `user`, `memberships`, and a refreshed `csrf_token`. Invalid credentials return `401 Unauthorized`.
+
+### Restore the current session
+
+```http
+GET {{base_url}}/api/accounts/me/
+Cookie: sessionid={{session_cookie}}
+```
+
+Expected success: `200 OK` with the same safe `user`, ordered `memberships`, and current `csrf_token` fields as the login response. The endpoint requires an authenticated Django session; an anonymous request is rejected.
 
 ### Log out
 
