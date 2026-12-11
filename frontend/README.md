@@ -5,14 +5,14 @@ The frontend is a React application built with Vite. React Router handles client
 ```text
 src/
   app/         route definitions and shared authentication state
-  pages/       login, registration, dashboard, inventory, contact, order, report, and forecast screens
+  pages/       login, registration, dashboard, inventory, contact, order, report, forecast, and AI assistant screens
   layouts/     shared authentication and dashboard shells
   components/  reusable form, dialog, pagination, transaction, and navigation UI
-  services/    shared API request, auth, inventory, contact, order, and analytics helpers
+  services/    shared API request, auth, inventory, contact, order, analytics, and AI assistant helpers
   utils/       client-side form validation and payload builders
 ```
 
-The root path redirects to `/login`. Login and registration submit to the existing Django account API. Login first requests a CSRF token, then creates a Django session; successful registration returns to the Login page because registration does not sign in automatically. `/dashboard` renders Admin KPIs, Recharts visualizations, and top-selling/low-stock tables for Admins, or a non-metric quick-action overview for Staff. Protected workspace routes also include `/products`, `/products/new`, `/products/:productId/edit`, `/categories`, `/suppliers`, `/customers`, `/purchases`, `/purchases/new`, `/purchases/:purchaseId`, `/sales`, `/sales/new`, `/sales/:saleId`, Admin-only `/reports` (Inventory & Sales reports with CSV export), and Admin-only `/forecast` (moving-average demand forecast, stock-vs-demand Recharts chart, and reorder recommendations), connected to the business-scoped Django endpoints with controlled/dynamic forms, search/filtering, pagination, read-only stock display, and Admin-only archive confirmation on catalog/contact records. When a user has multiple memberships, the dashboard lets them select the active business; navigation items are filtered using that membership's role and workspace state resets for the selected business. The selected business resets to the first membership after a refresh. Unknown paths show a not-found page.
+The root path redirects to `/login`. Login and registration submit to the existing Django account API. Login first requests a CSRF token, then creates a Django session; successful registration returns to the Login page because registration does not sign in automatically. `/dashboard` renders Admin KPIs, Recharts visualizations, and top-selling/low-stock tables for Admins, or a non-metric quick-action overview for Staff. Protected workspace routes also include `/products`, `/products/new`, `/products/:productId/edit`, `/categories`, `/suppliers`, `/customers`, `/purchases`, `/purchases/new`, `/purchases/:purchaseId`, `/sales`, `/sales/new`, `/sales/:saleId`, Admin-only `/reports` (Inventory & Sales reports with CSV export), Admin-only `/forecast` (moving-average demand forecast, stock-vs-demand Recharts chart, and reorder recommendations), and `/assistant` (read-only AI Business Assistant chat scoped by business and role), connected to the business-scoped Django endpoints with controlled/dynamic forms, search/filtering, pagination, read-only stock display, and Admin-only archive confirmation on catalog/contact records. When a user has multiple memberships, the dashboard lets them select the active business; navigation items are filtered using that membership's role and workspace state resets for the selected business. The selected business resets to the first membership after a refresh. Unknown paths show a not-found page.
 
 ## Requirements
 
@@ -50,6 +50,6 @@ npm.cmd run lint
 npm.cmd test
 ```
 
-`npm.cmd test` runs the Node unit tests covering role-based navigation filtering, business-resource/order/analytics query and guard helpers, and client-side product/order validation and payload helpers. On `/dashboard`, `/reports`, `/forecast`, and the inventory/contact/order pages, also check the sidebar, charts, tables, and forms at desktop and mobile widths.
+`npm.cmd test` runs the Node unit tests covering role-based navigation filtering, business-resource/order/analytics/AI-assistant query and guard helpers, and client-side product/order validation and payload helpers. On `/dashboard`, `/reports`, `/forecast`, `/assistant`, and the inventory/contact/order pages, also check the sidebar, charts, tables, and forms at desktop and mobile widths.
 
 The Login and Register forms have been checked at 1280px, 375px, and 320px widths; each form card fits the viewport without horizontal overflow.

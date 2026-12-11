@@ -3,6 +3,7 @@ import { useAuth } from './useAuth.js'
 import ProtectedRoute from './ProtectedRoute.jsx'
 import DashboardLayout from '../layouts/DashboardLayout.jsx'
 import AuthLayout from '../layouts/AuthLayout.jsx'
+import AssistantPage from '../pages/AssistantPage.jsx'
 import CategoriesPage from '../pages/CategoriesPage.jsx'
 import CustomersPage from '../pages/CustomersPage.jsx'
 import DashboardPage from '../pages/DashboardPage.jsx'
@@ -64,6 +65,7 @@ export default function App() {
             <Route path="/sales/:saleId" element={<SaleDetailPage />} />
             <Route path="/reports" element={<ReportsPage />} />
             <Route path="/forecast" element={<ForecastPage />} />
+            <Route path="/assistant" element={<AssistantPage />} />
           </Route>
         </Route>
         <Route path="*" element={<NotFoundPage />} />

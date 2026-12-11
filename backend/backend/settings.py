@@ -80,6 +80,9 @@ REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'rest_framework.authentication.SessionAuthentication',
     ],
+    'DEFAULT_THROTTLE_RATES': {
+        'ai_assistant': os.environ.get('AI_ASSISTANT_RATE_LIMIT', '20/hour'),
+    },
 }
 
 SPECTACULAR_SETTINGS = {
@@ -181,3 +184,16 @@ MAILERS = {
         'BACKEND': 'django.core.mail.backends.console.EmailBackend',
     },
 }
+
+
+# AI Business Assistant (backend-only credentials)
+
+GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '').strip()
+GEMINI_MODEL = (
+    os.environ.get('GEMINI_MODEL', 'gemini-2.5-flash').strip()
+    or 'gemini-2.5-flash'
+)
+AI_ASSISTANT_TIMEOUT_SECONDS = max(
+    1,
+    int(os.environ.get('AI_ASSISTANT_TIMEOUT_SECONDS', '20')),
+)

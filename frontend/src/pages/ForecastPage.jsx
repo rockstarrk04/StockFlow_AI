@@ -155,9 +155,22 @@ export default function ForecastPage() {
             <strong>{activeMembership?.business_name}</strong>.
           </p>
         </div>
-        <Link className="secondary-button button-link" to="/purchases/new">
-          Record purchase
-        </Link>
+        <div className="table-actions">
+          <Link
+            className="secondary-button button-link"
+            state={{
+              initialMode: 'forecast_explain',
+              initialPrompt:
+                'Explain our moving-average demand forecast, stockout risks, and recommended reorder quantities.',
+            }}
+            to="/assistant"
+          >
+            Explain with AI
+          </Link>
+          <Link className="secondary-button button-link" to="/purchases/new">
+            Record purchase
+          </Link>
+        </div>
       </header>
 
       <StatusBanner

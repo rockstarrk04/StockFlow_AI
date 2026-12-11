@@ -247,6 +247,12 @@ All paths below require an authenticated **Admin** membership (`IsBusinessAdmin`
 | `GET` | `/api/businesses/{{business_id}}/analytics/sales-report/export/` | Download sales report as CSV | Optional `start_date` and `end_date` (`YYYY-MM-DD`). |
 | `GET` | `/api/businesses/{{business_id}}/analytics/forecast/` | Advisory moving-average demand forecast and reorder quantities | Optional `lookback_days` (`1–365`, default `30`) and `forecast_days` (`1–90`, default `14`). Read-only. |
 
+## AI Business Assistant
+
+| Method | Path | Purpose | Request / access notes |
+| --- | --- | --- | --- |
+| `POST` | `/api/businesses/{{business_id}}/ai-assistant/chat/` | Read-only AI explanations grounded on authorized business data | Requires `IsBusinessMember` and `X-CSRFToken`. Body: `question` (required, max 1000 chars), optional `mode` (`general`, `sales_summary` [Admin only], `low_stock`, `forecast_explain`), `lookback_days`, `forecast_days`. Rate-limited (`20/hour` default). |
+
 ## API schema and interactive documentation
 
 | Method | Path | Purpose |

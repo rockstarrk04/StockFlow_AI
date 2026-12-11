@@ -960,6 +960,72 @@ a {
   margin-top: 24px;
 }
 
+.quick-prompt-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.chat-thread {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.chat-message {
+  padding: 14px 16px;
+  border: 1px solid #dfe5ee;
+  border-radius: 10px;
+}
+
+.chat-message-user {
+  background: #eaf1fb;
+  border-color: #bfd6f6;
+}
+
+.chat-message-assistant {
+  background: #f8fafc;
+}
+
+.chat-message-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+  color: #172b4d;
+  font-size: 0.9rem;
+}
+
+.chat-message-meta {
+  color: #64748b;
+  font-size: 0.8rem;
+}
+
+.chat-message-body {
+  margin: 0;
+  color: #1f2937;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.chat-context-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.chat-context-chips .status-pill {
+  margin-left: 0;
+}
+
+.chat-form {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #e6ebf2;
+}
+
 @media (max-width: 960px) {
   .kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -46,5 +46,9 @@ urlpatterns = [
         'api/businesses/<int:business_id>/',
         include('analytics.urls'),
     ),
+    path(
+        'api/businesses/<int:business_id>/',
+        include('ai_assistant.urls'),
+    ),
     path('admin/', admin.site.urls),
 ]

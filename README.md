@@ -4,7 +4,7 @@ StockFlow AI is a planned inventory and business operations platform for small b
 
 ## Status
 
-**Initial data models, owner registration, session authentication, reusable role permission checks, catalog/contact management, purchase/sale listing, detail, and creation workflows, and Admin dashboard analytics, reports, CSV exports, and moving-average demand forecasting are in place.** Business-scoped Category, Product, Supplier, Customer, Purchase, and Sale APIs enforce business membership, while analytics, CSV export, and demand-forecast endpoints enforce Admin membership (`IsBusinessAdmin`). Product stock is read-only through the catalog API; purchases increase stock and record positive movements, while sales decrease stock, record negative movements, and reject insufficient inventory. Each transaction and its stock changes are atomic, and sales lock affected product rows in ID order. Demand forecasting is read-only and advisory. Stock-movement listing, the conversational AI assistant, and member/settings management are still to be implemented. Registration creates a user, a business, and its initial Admin membership. Login and logout use Django sessions.
+**Initial data models, owner registration, session authentication, reusable role permission checks, catalog/contact management, purchase/sale listing, detail, and creation workflows, Admin dashboard analytics, reports, CSV exports, moving-average demand forecasting, and a read-only AI Business Assistant are in place.** Business-scoped Category, Product, Supplier, Customer, Purchase, and Sale APIs enforce business membership; analytics, CSV export, and demand-forecast endpoints enforce Admin membership (`IsBusinessAdmin`); and the AI Business Assistant enforces `IsBusinessMember` while restricting financial sales summaries to Admins. Product stock is read-only through the catalog API; purchases increase stock and record positive movements, while sales decrease stock, record negative movements, and reject insufficient inventory. Each transaction and its stock changes are atomic, and sales lock affected product rows in ID order. Both demand forecasting and the AI assistant are read-only and advisory. Stock-movement listing and member/settings management are still to be implemented. Registration creates a user, a business, and its initial Admin membership. Login and logout use Django sessions.
 
 ## Who it is for
 
@@ -19,7 +19,7 @@ StockFlow AI is a planned inventory and business operations platform for small b
 - Users can record multi-item purchases and sales. Stock updates and movement history are handled together, and sales cannot oversell available stock.
 - Admins can view a dashboard, basic inventory and sales reports, and export reports as CSV.
 
-The read-only AI business assistant is a later feature. Accounting, payments, and e-commerce are outside the project scope. Docker, CI/CD, and a deployment demonstration are later delivery milestones; Celery notifications and Kubernetes are optional extensions.
+Accounting, payments, and e-commerce are outside the project scope. Docker, CI/CD, and a deployment demonstration are later delivery milestones; Celery notifications and Kubernetes are optional extensions.
 
 ## Planned technology and architecture
 
@@ -31,7 +31,7 @@ The frontend source is organized under `frontend/src/`: `app/` owns routing and 
 
 Login and registration pages use the existing session-based account API and have responsive form layouts.
 
-The protected workspace includes a responsive shell and connected screens for Dashboard (`/dashboard`, showing Admin KPIs, Recharts visualizations, top-selling products, and low-stock watchlist, or a non-metric workspace view for Staff), Products (`/products`, `/products/new`, `/products/:productId/edit`), Categories (`/categories`), Suppliers (`/suppliers`), Customers (`/customers`), Purchases (`/purchases`, `/purchases/new`, `/purchases/:purchaseId`), Sales (`/sales`, `/sales/new`, `/sales/:saleId`), Admin-only Reports & CSV Export (`/reports`), and Admin-only Demand Forecast (`/forecast`) with search, filtering, pagination, dynamic line items, available stock display, controlled validation, and Admin-only archive confirmation on catalog/contact records. Its Sign out control ends the session through Django. For users with multiple business memberships, the header provides an active-business selector that reloads workspace data and filters navigation using the selected membership role; backend permissions remain authoritative.
+The protected workspace includes a responsive shell and connected screens for Dashboard (`/dashboard`, showing Admin KPIs, Recharts visualizations, top-selling products, and low-stock watchlist, or a non-metric workspace view for Staff), Products (`/products`, `/products/new`, `/products/:productId/edit`), Categories (`/categories`), Suppliers (`/suppliers`), Customers (`/customers`), Purchases (`/purchases`, `/purchases/new`, `/purchases/:purchaseId`), Sales (`/sales`, `/sales/new`, `/sales/:saleId`), Admin-only Reports & CSV Export (`/reports`), Admin-only Demand Forecast (`/forecast`), and AI Business Assistant (`/assistant`) with search, filtering, pagination, dynamic line items, available stock display, controlled validation, and Admin-only archive confirmation on catalog/contact records. Its Sign out control ends the session through Django. For users with multiple business memberships, the header provides an active-business selector that reloads workspace data and filters navigation using the selected membership role; backend permissions remain authoritative.
 
 The backend is planned as a modular monolith: one Django application organized into business-focused modules. The browser communicates with the API; the backend enforces authorization and inventory rules and uses PostgreSQL for persistent data.
 
@@ -55,6 +55,7 @@ The backend is planned as a modular monolith: one Django application organized i
 - [Day 11 learning journal](docs/04-learning-journal/day-11.md)
 - [Day 12 learning journal](docs/04-learning-journal/day-12.md)
 - [Day 13 learning journal](docs/04-learning-journal/day-13.md)
+- [Day 14 learning journal](docs/04-learning-journal/day-14.md)
 
 ## Getting started
 
@@ -97,11 +98,11 @@ Set `SECRET_KEY` to a unique generated value. For example, run this from the `ba
 python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
 ```
 
-Set the database variables to match your local PostgreSQL configuration. `DEBUG` accepts only `true` or `false` (the example enables it for local development), and `ALLOWED_HOSTS` is a comma-separated list such as `localhost,127.0.0.1`. In deployment, set these values in the hosting environment; use `DEBUG=false` and the real hostnames. The application refuses to start if `SECRET_KEY` is missing or blank.
+Set `DB_*` values to match your local PostgreSQL configuration, and optionally set `GEMINI_API_KEY` (and `GEMINI_MODEL`, defaulting to `gemini-2.5-flash`) if you want to test live AI Business Assistant responses. `DEBUG` accepts only `true` or `false` (the example enables it for local development), and `ALLOWED_HOSTS` is a comma-separated list such as `localhost,127.0.0.1`. In deployment, set these values in the hosting environment; use `DEBUG=false` and the real hostnames. The application refuses to start if `SECRET_KEY` is missing or blank.
 
 The `.env` file is ignored by Git. Keep real secrets and database passwords there locally or in deployment secret configuration, and never put them in `.env.example`.
 
-The custom `accounts.User` model is configured and included in the initial accounts migration. The existing local database was migrated before this change and still has the old schema; do not expect a regular `migrate` to convert it. To use the new model locally, point `DB_NAME` at a new empty PostgreSQL database and run `python manage.py migrate` from `backend`. The old database is left untouched. Persistent registration tests cover successful creation of the user, business, and initial Admin membership; password validation; duplicate usernames; missing fields; malformed email; and rejection of client-supplied business and role fields. The full backend test suite contains 110 tests, including a PostgreSQL-only concurrent-sale test, analytics/CSV export tests, moving-average forecast tests, and API documentation tests. Django and migration checks pass.
+The custom `accounts.User` model is configured and included in the initial accounts migration. The existing local database was migrated before this change and still has the old schema; do not expect a regular `migrate` to convert it. To use the new model locally, point `DB_NAME` at a new empty PostgreSQL database and run `python manage.py migrate` from `backend`. The old database is left untouched. Persistent registration tests cover successful creation of the user, business, and initial Admin membership; password validation; duplicate usernames; missing fields; malformed email; and rejection of client-supplied business and role fields. The full backend test suite contains 117 tests, including a PostgreSQL-only concurrent-sale test, analytics/CSV export tests, moving-average forecast tests, mocked AI Business Assistant security/rate-limit tests, and API documentation tests. Django and migration checks pass.
 
 ### Register a business owner
 
