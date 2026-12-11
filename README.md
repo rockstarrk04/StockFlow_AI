@@ -27,6 +27,12 @@ Demand forecasting and the read-only AI business assistant are later features. A
 - **Backend:** Django and Django REST Framework
 - **Database:** PostgreSQL
 
+The frontend source is organized under `frontend/src/`: `app/` owns routing, `pages/` holds screens, `layouts/` provides shared page shells, `components/` contains reusable UI, and `services/` contains API request helpers.
+
+Login and registration pages use the existing session-based account API and have responsive form layouts.
+
+The dashboard has a responsive shell and an empty state; it does not display invented metrics while dashboard data is unavailable from the backend.
+
 The backend is planned as a modular monolith: one Django application organized into business-focused modules. The browser communicates with the API; the backend enforces authorization and inventory rules and uses PostgreSQL for persistent data.
 
 ## Documentation
@@ -43,8 +49,23 @@ The backend is planned as a modular monolith: one Django application organized i
 - [Day 5 learning journal](docs/04-learning-journal/day-05.md)
 - [Day 6 learning journal](docs/04-learning-journal/day-06.md)
 - [Day 7 learning journal and API documentation](docs/04-learning-journal/day-07.md)
+- [Day 8 learning journal](docs/04-learning-journal/day-08.md)
 
 ## Getting started
+
+### Run the frontend
+
+The React application is in `frontend/`. From the repository root, install its dependencies and start the Vite development server:
+
+```powershell
+Set-Location frontend
+npm.cmd ci
+npm.cmd run dev
+```
+
+Use the local URL printed by Vite. To check the frontend, run `npm.cmd run build` and `npm.cmd run lint` from `frontend`. See the [frontend README](frontend/README.md) for details.
+
+To use the Login and Register forms, also run Django at `http://127.0.0.1:8000` in another terminal. Vite proxies frontend `/api` requests to that server.
 
 ### Install backend dependencies
 

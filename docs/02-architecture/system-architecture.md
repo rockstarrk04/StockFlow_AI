@@ -28,7 +28,7 @@ flowchart LR
     api -->|JSON response| react
 ```
 
-- **React frontend:** Renders screens, collects input, and calls the API. It provides usability validation and displays API results; it is not the authority for permissions or inventory rules.
+- **React frontend:** Renders screens, collects input, and calls the API. It provides usability validation and displays API results; it is not the authority for permissions or inventory rules. Its `frontend/src/` folders separate route definitions (`app/`), screens (`pages/`), shared shells (`layouts/`), reusable UI (`components/`), and API requests (`services/`). Responsive Login and Register pages use the existing Django session endpoints; registration redirects to Login because it does not create a session. The dashboard has a responsive shell and empty state because summary data is not available. The dashboard route is not protected, and client-side session restoration is not implemented because there is no current-user endpoint.
 - **Django REST Framework backend:** Authenticates users, enforces role and business access, validates requests, applies business rules, and returns API responses.
 - **PostgreSQL database:** Stores users, business records, transactions, and inventory state with relational constraints and transaction support.
 
