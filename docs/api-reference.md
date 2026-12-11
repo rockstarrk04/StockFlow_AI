@@ -1,43 +1,41 @@
 # StockFlow AI API Reference
 
-This reference covers the API routes currently implemented in the backend. Use the `base_url` Postman variable for the running server, for example `http://127.0.0.1:8000`.
+This document describes the API endpoints currently implemented in the backend (`23` OpenAPI paths). Use `base_url` in Postman for the running server, for example `http://127.0.0.1:8000`.
 
-The machine-readable OpenAPI schema is available at `GET /api/schema/`, and Swagger UI is available at `GET /api/docs/`.
+- Machine-readable OpenAPI schema: `GET /api/schema/`
+- Interactive Swagger UI: `GET /api/docs/`
 
-## Postman setup
+## Postman Setup
 
 Suggested environment variables:
 
 | Variable | Example |
 | --- | --- |
 | `base_url` | `http://127.0.0.1:8000` |
-| `business_id` | Set from registration or login |
+| `business_id` | Set from registration, login, or `/api/accounts/me/` |
 | `category_id` | Set from a category response |
 | `product_id` | Set from a product response |
 | `supplier_id` | Set from a supplier response |
 | `customer_id` | Set from a customer response |
-| `csrf_token` | Set from the login GET response |
+| `purchase_id` | Set from a purchase response |
+| `sale_id` | Set from a sale response |
+| `csrf_token` | Set from `GET /api/accounts/login/`, `POST /api/accounts/login/`, or `GET /api/accounts/me/` |
 
-For browser-style session authentication, first call `GET {{base_url}}/api/accounts/login/`. Keep the returned CSRF cookie in Postman's cookie jar and send the returned `csrf_token` as the `X-CSRFToken` header on the login POST and subsequent authenticated POST, PUT, PATCH, and DELETE requests. Keep the session cookie returned by a successful login as well. If Postman does not manage cookies automatically, copy the cookies from the response into the `Cookie` header.
+For browser-style session authentication, first call `GET {{base_url}}/api/accounts/login/`. Keep the returned CSRF cookie in Postman's cookie jar and send `csrf_token` in the `X-CSRFToken` header on login `POST` and all subsequent `POST`, `PUT`, `PATCH`, and `DELETE` requests. Keep the `sessionid` cookie set by login as well.
 
-Registration is public and does not create a login session. Log in after registering.
+Registration is public and does not create a login session; log in after registering.
 
-## Accounts and authentication
+## Accounts and Authentication
 
-| Method | Path | Purpose | Request fields |
-| --- | --- | --- | --- |
-| `POST` | `/api/accounts/register/` | Create an owner account, business, and initial Admin membership | Required: `username`, `password`, `business_name`. Optional: `email`. |
-| `GET` | `/api/accounts/login/` | Obtain a CSRF token before login | No body. |
-| `POST` | `/api/accounts/login/` | Establish a Django session | Required: `username`, `password`. |
-| `GET` | `/api/accounts/me/` | Verify and restore the current session | No body. Requires an authenticated session. |
-| `POST` | `/api/accounts/logout/` | End the current session | No body. Requires an authenticated session and CSRF token. |
+| Method | Path | Permission | Purpose | Request fields |
+| --- | --- | --- | --- | --- |
+| `POST` | `/api/accounts/register/` | `AllowAny` | Create an owner account, business, and initial `admin` membership | Required: `username`, `password`, `business_name`. Optional: `email`. |
+| `GET` | `/api/accounts/login/` | `AllowAny` | Obtain a CSRF token and cookie before login | None. |
+| `POST` | `/api/accounts/login/` | `AllowAny` + CSRF | Establish a Django session | Required: `username`, `password`. |
+| `GET` | `/api/accounts/me/` | `IsAuthenticated` | Verify and restore the current session | None. |
+| `POST` | `/api/accounts/logout/` | `IsAuthenticated` + CSRF | Invalidate the current session | None. |
 
-### Register
-
-```http
-POST {{base_url}}/api/accounts/register/
-Content-Type: application/json
-```
+### Register (`POST /api/accounts/register/`)
 
 ```json
 {
@@ -48,56 +46,24 @@ Content-Type: application/json
 }
 ```
 
-Expected success: `201 Created`, with safe `user`, `business`, and `role` fields. The response does not include the password or an authentication token. The server assigns the `admin` role; do not send a role or business ID. Invalid or extra fields are rejected with `400 Bad Request`.
+Returns `201 Created` with `user` (`id`, `username`, `email`), `business` (`id`, `name`), and `role` (`"admin"`). Extra or client-supplied fields (such as `role` or `business_id`) and weak/duplicate inputs return `400 Bad Request`.
 
-### Get CSRF token and log in
+### Log In (`GET` then `POST /api/accounts/login/`)
 
-First:
+1. `GET /api/accounts/login/` returns `200 OK` with `{"csrf_token": "..."}` and sets the CSRF cookie.
+2. `POST /api/accounts/login/` with `X-CSRFToken` and JSON `{"username": "...", "password": "..."}` returns `200 OK` with `user`, `memberships` (ordered by `business_id`), and refreshed `csrf_token`, and sets the `sessionid` cookie. Invalid or inactive credentials return `401 Unauthorized` (`{"detail": "Invalid username or password."}`).
 
-```http
-GET {{base_url}}/api/accounts/login/
-```
+### Current Session (`GET /api/accounts/me/`)
 
-Expected success: `200 OK` with `{"csrf_token": "..."}` and a CSRF cookie.
+Returns `200 OK` with the same `user`, `memberships`, and `csrf_token` structure for an authenticated session, or `403 Forbidden` when unauthenticated or expired.
 
-Then:
+### Log Out (`POST /api/accounts/logout/`)
 
-```http
-POST {{base_url}}/api/accounts/login/
-Content-Type: application/json
-X-CSRFToken: {{csrf_token}}
-```
+Requires an authenticated session and `X-CSRFToken`. Returns `204 No Content` and clears the current browser session.
 
-```json
-{
-  "username": "owner1",
-  "password": "use-a-strong-password"
-}
-```
+## Business-Scoped Catalog and Contact Routes
 
-Expected success: `200 OK`, a Django session cookie, and a response containing `user`, `memberships`, and a refreshed `csrf_token`. Invalid credentials return `401 Unauthorized`.
-
-### Restore the current session
-
-```http
-GET {{base_url}}/api/accounts/me/
-Cookie: sessionid={{session_cookie}}
-```
-
-Expected success: `200 OK` with the same safe `user`, ordered `memberships`, and current `csrf_token` fields as the login response. The endpoint requires an authenticated Django session; an anonymous request is rejected.
-
-### Log out
-
-```http
-POST {{base_url}}/api/accounts/logout/
-X-CSRFToken: {{csrf_token}}
-```
-
-Send the current session cookie. Expected success: `204 No Content`.
-
-## Business-scoped catalog and contact routes
-
-All paths below are prefixed with `/api/businesses/{{business_id}}/`. They require a session for a member of that business. Admin and Staff can list, create, retrieve, and update records. Only Admin can use `DELETE`; it archives the record rather than permanently deleting it.
+All paths below are prefixed with `/api/businesses/{{business_id}}/`. Reads, creates, and updates require `IsBusinessMember` (Admin or Staff). `DELETE` requires `IsBusinessAdmin` and archives the record (`is_archived = true`, returning `204 No Content`) instead of deleting it.
 
 | Resource | Collection path | Detail path |
 | --- | --- | --- |
@@ -106,160 +72,72 @@ All paths below are prefixed with `/api/businesses/{{business_id}}/`. They requi
 | Suppliers | `/suppliers/` | `/suppliers/{{supplier_id}}/` |
 | Customers | `/customers/` | `/customers/{{customer_id}}/` |
 
-### Methods
+Supported methods:
+- Collection: `GET` (list), `POST` (create)
+- Detail: `GET` (retrieve), `PUT` (replace), `PATCH` (partial update), `DELETE` (Admin-only archive)
 
-| Method | Collection | Detail | Body |
+### Writable Fields
+
+Unexpected or response-only fields (`id`, `business`, `is_archived`, `created_at`, `updated_at`, and `quantity_on_hand` on products) are rejected with `400 Bad Request`.
+
+| Resource | Required fields | Optional writable fields | Validation notes |
 | --- | --- | --- | --- |
-| `GET` | List records | Retrieve one record | None |
-| `POST` | Create a record | Not supported | JSON with the writable fields listed below |
-| `PUT` | Not supported | Replace/update a record | JSON with the writable fields listed below |
-| `PATCH` | Not supported | Partially update a record | JSON with one or more writable fields |
-| `DELETE` | Not supported | Archive a record (Admin only) | None |
+| Category | `name` | — | Max 100 characters. |
+| Product | `name`, `sku` | `category`, `description`, `cost_price`, `selling_price`, `reorder_level` | `sku` max 100 chars and unique per business (`400` on duplicate). `category` must be `null` or an active category in the same business. Prices (`2` decimals) and `reorder_level` (`3` decimals) must be `>= 0`. `quantity_on_hand` is read-only. |
+| Supplier | `name` | — | Max 255 characters. |
+| Customer | `name` | — | Max 255 characters. |
 
-### Writable fields
+### List Query Parameters
 
-Do not submit response-only fields such as `id`, `business`, `is_archived`, `created_at`, or `updated_at`. The business is taken from the URL and assigned by the server.
-
-| Resource | Required fields | Optional writable fields | Notes |
-| --- | --- | --- | --- |
-| Category | `name` | — | Category names are limited to 100 characters. |
-| Product | `name`, `sku` | `category`, `description`, `cost_price`, `selling_price`, `reorder_level` | `category` is a category ID from the same business or `null`. Prices default to `0.00`; `reorder_level` defaults to `0`. Prices and reorder level cannot be negative. `quantity_on_hand` is read-only and is rejected if submitted. |
-| Supplier | `name` | — | Supplier names are limited to 255 characters. |
-| Customer | `name` | — | Customer names are limited to 255 characters. |
-
-Example product body:
-
-```json
-{
-  "category": 1,
-  "name": "Coffee Beans",
-  "sku": "COFFEE-001",
-  "description": "Medium roast",
-  "cost_price": "8.50",
-  "selling_price": "12.00",
-  "reorder_level": "5.000"
-}
-```
-
-Example category body:
-
-```json
-{
-  "name": "Beverages"
-}
-```
-
-Example supplier/customer body:
-
-```json
-{
-  "name": "Example Trading"
-}
-```
-
-### List query parameters
-
-| Parameter | Resources | Behavior |
+| Parameter | Applies to | Behavior |
 | --- | --- | --- |
-| `search` | Categories, products, suppliers, customers | Searches category/supplier/customer names. Products search name, SKU, description, and category name. |
-| `category` | Products | Filter by category ID. |
-| `is_archived` | Categories, products, suppliers, customers | `true` or `false`. Defaults to `false` (active records only). |
-| `page` | Categories, products, suppliers, customers | Page number; default page size is 20. |
-| `page_size` | Categories, products, suppliers, customers | Requested page size, capped at 100. |
+| `search` | Categories, Products, Suppliers, Customers | Searches `name` (plus `sku`, `description`, `category__name` for Products). |
+| `category` | Products | Positive integer category ID filter (`400` on invalid input). |
+| `is_archived` | Categories, Products, Suppliers, Customers | `"true"` or `"false"`, defaulting to `"false"` (`400` on other values). |
+| `page` | Categories, Products, Suppliers, Customers | Page number (`count`, `next`, `previous`, `results`). |
+| `page_size` | Categories, Products, Suppliers, Customers | Default `20`, max `100`. |
 
-Example:
+## Purchases and Sales
 
-```http
-GET {{base_url}}/api/businesses/{{business_id}}/products/?search=coffee&category={{category_id}}&is_archived=false&page=1&page_size=20
-```
+Prefixed with `/api/businesses/{{business_id}}/`. Requires `IsBusinessMember`. Transactions are immutable (`PUT`, `PATCH`, and `DELETE` return `405 Method Not Allowed`).
 
-Collection responses are paginated and contain `count`, `next`, `previous`, and `results`.
-
-## Purchases and sales
-
-These routes require an authenticated Admin or Staff member of the business. Listing, detail, and creation are implemented; update and delete routes are not supported because recorded transactions are immutable in the MVP.
-
-| Method | Path | Purpose | Required / query / body notes |
+| Method | Path | Purpose | Notes |
 | --- | --- | --- | --- |
-| `GET` | `/api/businesses/{{business_id}}/purchases/` | List purchases | Supports `?search=` (supplier, product name, or SKU), `?page=`, `?page_size=`. |
-| `GET` | `/api/businesses/{{business_id}}/purchases/{{purchase_id}}/` | Retrieve purchase details | Returns header, `supplier_name`, `item_count`, `total_amount`, and line-item snapshots with `line_total`. |
-| `POST` | `/api/businesses/{{business_id}}/purchases/` | Record a purchase | Body: `items` (`product`, `quantity`, `unit_cost`), optional `supplier`. |
-| `GET` | `/api/businesses/{{business_id}}/sales/` | List sales | Supports `?search=` (customer, product name, or SKU), `?page=`, `?page_size=`. |
-| `GET` | `/api/businesses/{{business_id}}/sales/{{sale_id}}/` | Retrieve sale details | Returns header, `customer_name`, `item_count`, `total_amount`, and line-item snapshots with `line_total`. |
-| `POST` | `/api/businesses/{{business_id}}/sales/` | Record a sale | Body: `items` (`product`, `quantity`, `unit_price`), optional `customer`. |
+| `GET` | `/purchases/` | List purchases | Paginated (`InventoryPagination`). Supports `?search=` (supplier name, product name, or SKU). |
+| `GET` | `/purchases/{{purchase_id}}/` | Retrieve purchase | Returns `id`, `business`, `supplier`, `supplier_name`, `created_at`, `item_count`, `total_amount`, and `items` (`product`, `product_name`, `product_sku`, `quantity`, `unit_cost`, `line_total`). |
+| `POST` | `/purchases/` | Record a purchase | Body: nonempty `items` (`product`, `quantity > 0`, `unit_cost >= 0`), optional `supplier`. |
+| `GET` | `/sales/` | List sales | Paginated (`InventoryPagination`). Supports `?search=` (customer name, product name, or SKU). |
+| `GET` | `/sales/{{sale_id}}/` | Retrieve sale | Returns `id`, `business`, `customer`, `customer_name`, `created_at`, `item_count`, `total_amount`, and `items` (`product`, `product_name`, `product_sku`, `quantity`, `unit_price`, `line_total`). |
+| `POST` | `/sales/` | Record a sale | Body: nonempty `items` (`product`, `quantity > 0`, `unit_price >= 0`), optional `customer`. |
 
-`items` must be a non-empty array. `quantity` must be positive, with up to three decimal places. Costs and prices must be nonnegative, with up to two decimal places. `supplier` and `customer` are IDs from the same business, or `null`. Every product must be active and belong to the URL business. Sales cannot exceed available stock.
+All referenced products and optional contacts must be active and belong to the URL business. Creation executes inside `transaction.atomic()`, locks affected products in ascending ID order (`select_for_update()`), records `StockMovement` deltas, and rejects insufficient-stock sales (`400`).
 
-Example purchase:
+## Analytics, Reports, CSV Exports, and Demand Forecasting (Admin Only)
 
-```http
-POST {{base_url}}/api/businesses/{{business_id}}/purchases/
-Content-Type: application/json
-X-CSRFToken: {{csrf_token}}
-```
-
-```json
-{
-  "supplier": 1,
-  "items": [
-    {
-      "product": 1,
-      "quantity": "10.000",
-      "unit_cost": "8.50"
-    }
-  ]
-}
-```
-
-Example sale:
-
-```http
-POST {{base_url}}/api/businesses/{{business_id}}/sales/
-Content-Type: application/json
-X-CSRFToken: {{csrf_token}}
-```
-
-```json
-{
-  "customer": 1,
-  "items": [
-    {
-      "product": 1,
-      "quantity": "2.000",
-      "unit_price": "12.00"
-    }
-  ]
-}
-```
-
-Expected success: `201 Created` with the transaction and line-item details. A purchase increases stock; a sale decreases stock. Both save the transaction, line items, stock changes, and stock movements atomically. Submitted line-item cost/price values are stored as historical snapshots.
-
-## Analytics, reports, and CSV exports (Admin only)
-
-All paths below require an authenticated **Admin** membership (`IsBusinessAdmin`); Staff members and non-members receive `403 Forbidden`.
+Prefixed with `/api/businesses/{{business_id}}/`. All routes below require `IsBusinessAdmin` (`403` for Staff and non-members).
 
 | Method | Path | Purpose | Query parameters |
 | --- | --- | --- | --- |
-| `GET` | `/api/businesses/{{business_id}}/analytics/dashboard/` | Dashboard KPIs, chart series, top sellers, and low-stock items | Optional `start_date` and `end_date` (`YYYY-MM-DD`). |
-| `GET` | `/api/businesses/{{business_id}}/analytics/inventory-report/` | Active product inventory and cost/retail valuation report | Optional `low_stock_only` (`true` or `false`). |
-| `GET` | `/api/businesses/{{business_id}}/analytics/inventory-report/export/` | Download inventory report as CSV | Optional `low_stock_only` (`true` or `false`). |
-| `GET` | `/api/businesses/{{business_id}}/analytics/sales-report/` | Period sales totals, product breakdown, and sale rows | Optional `start_date` and `end_date` (`YYYY-MM-DD`). |
-| `GET` | `/api/businesses/{{business_id}}/analytics/sales-report/export/` | Download sales report as CSV | Optional `start_date` and `end_date` (`YYYY-MM-DD`). |
-| `GET` | `/api/businesses/{{business_id}}/analytics/forecast/` | Advisory moving-average demand forecast and reorder quantities | Optional `lookback_days` (`1–365`, default `30`) and `forecast_days` (`1–90`, default `14`). Read-only. |
+| `GET` | `/analytics/dashboard/` | KPI totals (`total_products`, `total_stock_value`, `low_stock_count`, `total_sales_revenue`, `total_sales_count`, `total_units_sold`), `top_selling_products`, `sales_by_date`, `stock_by_category`, `low_stock_products` | Optional `start_date`, `end_date` (`YYYY-MM-DD`; `400` if malformed or `start_date > end_date`). |
+| `GET` | `/analytics/inventory-report/` | Active inventory valuation (`cost_price` and `selling_price`) and low-stock summary | Optional `low_stock_only` (`true` or `false`). |
+| `GET` | `/analytics/inventory-report/export/` | Download inventory report CSV (`text/csv`, formula-escaped) | Optional `low_stock_only` (`true` or `false`). |
+| `GET` | `/analytics/sales-report/` | Sales totals, product breakdown, and sale order rows | Optional `start_date`, `end_date` (`YYYY-MM-DD`). |
+| `GET` | `/analytics/sales-report/export/` | Download sales report CSV (`text/csv`, formula-escaped) | Optional `start_date`, `end_date` (`YYYY-MM-DD`). |
+| `GET` | `/analytics/forecast/` | Advisory moving-average demand forecast, stockout risk (`high`, `medium`, `low`), and reorder recommendations | Optional `lookback_days` (`1–365`, default `30`) and `forecast_days` (`1–90`, default `14`). |
 
 ## AI Business Assistant
 
-| Method | Path | Purpose | Request / access notes |
-| --- | --- | --- | --- |
-| `POST` | `/api/businesses/{{business_id}}/ai-assistant/chat/` | Read-only AI explanations grounded on authorized business data | Requires `IsBusinessMember` and `X-CSRFToken`. Body: `question` (required, max 1000 chars), optional `mode` (`general`, `sales_summary` [Admin only], `low_stock`, `forecast_explain`), `lookback_days`, `forecast_days`. Rate-limited (`20/hour` default). |
+Prefixed with `/api/businesses/{{business_id}}/`.
 
-## API schema and interactive documentation
+| Method | Path | Permission & Throttling | Purpose | Request body & responses |
+| --- | --- | --- | --- | --- |
+| `POST` | `/ai-assistant/chat/` | `IsBusinessMember`, `X-CSRFToken`, `ScopedRateThrottle` (`ai_assistant`, default `20/hour`) | Read-only Gemini-powered explanations grounded on authorized business data | Required: `question` (1–1000 non-blank chars). Optional: `mode` (`general`, `sales_summary` [Admin only, `403` for Staff], `low_stock`, `forecast_explain`), `lookback_days` (`1–365`), `forecast_days` (`1–90`). Returns `200` (`answer`, `mode`, `advisory_only`, `model`, `context_summary`), `400`, `403`, `429`, `502` (provider error), or `503` (missing `GEMINI_API_KEY`). |
+
+## Schema and Scope Note
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/schema/` | Return the OpenAPI schema. |
-| `GET` | `/api/docs/` | Open Swagger UI. |
+| `GET` | `/api/schema/` | OpenAPI 3 schema JSON/YAML |
+| `GET` | `/api/docs/` | Swagger UI |
 
-## Not currently available
-
-The following are requirements or future work, not implemented API routes: transaction correction or cancellation, stock-movement history, business-member management, and business settings. The Django admin site at `/admin/` is separate from the documented application API.
+Only the routes documented above and the Django admin site (`/admin/`) are implemented.

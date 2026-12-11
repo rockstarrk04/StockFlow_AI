@@ -4,6 +4,7 @@ This file is a concise handoff for future project sessions. Detailed requirement
 
 ## Current task
 
+- **Completed documentation & README synchronization (2026-12-11):** Audited the entire backend (`7` Django apps, `12` models, `23` OpenAPI paths, `117` tests) and frontend (`18` page modules, `13` Node unit tests) and updated `README.md`, `frontend/README.md`, `docs/api-reference.md`, `docs/01-requirements/*`, `docs/02-architecture/system-architecture.md`, `docs/03-database-design/database-design.md`, and `memory.md` so all documentation accurately describes only what is implemented through Day 14.
 - **Completed Day 14 AI Business Assistant & Sprint 2 review (2026-12-11):** Integrated Google Gemini API (`GEMINI_API_KEY` and `GEMINI_MODEL` stored backend-only in `backend/.env` / `settings.py`; placeholders in `backend/.env.example`) via Python standard library `urllib.request`. Built `backend/ai_assistant/` (`services.py`, `serializers.py`, `views.py`, `urls.py`) exposing `POST /api/businesses/<business_id>/ai-assistant/chat/` with `IsBusinessMember`, `ScopedRateThrottle` (`ai_assistant`, default `20/hour`), role-aware context trimming (Admins get sales/valuation/low-stock/forecast summaries; Staff get low-stock/forecast explanations only and `403` on `sales_summary`), and strictly read-only prompt rules. Built `aiAssistant.js` (+ test), `AssistantPage.jsx` (`/assistant`), and **Explain with AI** link from `ForecastPage.jsx`, plus `docs/04-learning-journal/day-14.md`. Backend full suite passes 117 tests (7 new `ai_assistant.tests` cases using mocked HTTP transport); `spectacular --validate` passes with 23 paths; Django checks pass; frontend `build`, `lint`, and 13 `node --test` unit tests pass.
 - **Completed Day 13 AI demand forecasting (2026-12-11):** Added read-only moving-average demand forecasting (`FR-22`) in `backend/analytics/forecasting.py` and exposed Admin-only `GET /api/businesses/<business_id>/analytics/forecast/` (`lookback_days` 1–365 default 30, `forecast_days` 1–90 default 14) with no model/migration changes. Built `ForecastPage.jsx` (`/forecast`, Admin-only sidebar link) with history/horizon selectors, risk filter, KPI cards, Recharts stock-vs-demand bar chart, and reorder recommendations table, plus `docs/04-learning-journal/day-13.md`. Backend full suite passes 110 tests (including `DemandForecastTests` and `DemandForecastAPITests`); `spectacular --validate` passes with 22 paths; Django checks pass; frontend `build`, `lint`, and 12 `node --test` unit tests pass.
 - **Completed Day 12 Dashboard and reports (2026-12-11):** Added Admin-only `analytics` ORM aggregation endpoints (`dashboard`, `inventory-report`, `sales-report`, and CSV exports with formula-injection escaping) under `/api/businesses/<business_id>/analytics/` with no model/migration changes. Installed `recharts` (`^3.11.3`), built the Admin KPI/chart/watchlist dashboard on `DashboardPage.jsx` (while showing a non-metric workspace card to Staff), added the Admin-only `/reports` screen (`ReportsPage.jsx`) with Inventory/Sales tabs and CSV downloads, and added `docs/04-learning-journal/day-12.md`. Backend full suite passes 107 tests (including 5 new `analytics.tests` cases); `spectacular --validate` passes with 21 paths; Django checks pass; frontend `build`, `lint`, and 12 `node --test` unit tests pass.
@@ -39,114 +40,71 @@ This file is a concise handoff for future project sessions. Detailed requirement
 
 ## Current state
 
-- The frontend is a Vite React app in `frontend/`; `main.jsx` mounts `BrowserRouter` and `AuthProvider`, and `app/App.jsx` defines routes for login, registration, protected dashboard, `/products`, `/products/new`, `/products/:productId/edit`, `/categories`, `/suppliers`, `/customers`, `/purchases`, `/purchases/new`, `/purchases/:purchaseId`, `/sales`, `/sales/new`, `/sales/:saleId`, `/reports`, `/forecast`, `/assistant`, root redirect, and not-found. Login/register use the Django session/account API through Vite's local `/api` proxy; login fetches CSRF before posting credentials, while registration redirects to Login without auto-login. `AuthProvider` restores user and membership state through authenticated `GET /api/accounts/me/`; dashboard logout calls the CSRF-protected session endpoint and clears client state on success. The dashboard selects an active membership when needed, resets page state on business switch (`<Outlet key={activeBusinessId}>`), and filters navigation by role (`Overview`, `Products`, `Categories`, `Suppliers`, `Customers`, `Purchases`, `Sales`, `AI Assistant` are shared by Admin and Staff; `Reports`, `Forecast`, and `Dashboard` analytics/CSV exports are Admin-only, while Staff see a non-metric workspace card and role-scoped AI explanations).
-- The project has seven business-focused Django apps. `accounts` defines a custom `User` based on `AbstractUser`, plus `Business` and `BusinessMembership`; the membership links users to businesses and stores Admin/Staff roles. `inventory` contains Category/Product models, serializers, business-scoped ViewSets, and `StockMovement`; Product `quantity_on_hand` is read-only through catalog endpoints. `suppliers` and `customers` contain business-scoped models, serializers, and CRUD APIs; `orders` contains Purchase/Sale models, validation, business-scoped list/detail/creation routes, and atomic stock/ledger services. `analytics` provides Admin-only dashboard aggregations, inventory/sales reports, CSV exports, and read-only moving-average demand forecasting. `ai_assistant` provides a read-only, rate-limited Google Gemini assistant grounded on authorized business data. `drf-spectacular` serves the OpenAPI schema and Swagger UI. Stock-movement listing, transaction correction, and member/settings management remain unimplemented.
-- `AUTH_USER_MODEL` is `accounts.User`. The custom User is created in the initial accounts migration. The configured local PostgreSQL database still records the earlier migration history (`auth_user` exists and `accounts_user` does not) and was not reset; use a new empty database to apply the updated initial migration.
-- Initial migrations and database constraints cover membership uniqueness/role, business-scoped SKU uniqueness, nonnegative product stock/reorder level, positive transaction quantities, nonnegative transaction-line prices, and the stock-movement source/sign rule. Product cost and selling prices use two-decimal DecimalFields defaulting to 0.00; product quantity is stored and movements link to purchase/sale line items.
-- Model `clean()` methods validate some cross-business references, but Django `save()` does not call `full_clean()` automatically. Inventory serializers reject negative product prices, validate category/business consistency using authorized business context, and reject client writes to `quantity_on_hand`; contact and transaction serializers likewise enforce trusted business context. Direct ORM writes bypass serializer/service validation. Category/Product/Supplier/Customer ViewSets apply membership/role checks and business-scoped querysets; supplier/customer lists support name search and archive filtering, and Admin-only `DELETE` archives records. Purchase/sale creation services update product stock and stock movements atomically and protect sales with ordered PostgreSQL row locks. Reports are not implemented.
-- Planned stack: React frontend, Django REST Framework backend, PostgreSQL database.
-- Planned backend style: modular monolith, organized around business responsibilities.
-- Django loads `SECRET_KEY` (required), `DEBUG` (strict `true`/`false`, default `false`), `ALLOWED_HOSTS` (comma-separated), and database settings from environment variables, including `backend/.env`. `backend/.env.example` provides placeholders; the actual local `.env` is ignored by Git. DRF uses Django session authentication; login is CSRF-protected and JWT is not currently used.
-- Django's system check passed with environment overrides. Environment parsing was verified for true/false values, comma-separated hosts, invalid `DEBUG`, and a missing `SECRET_KEY`. The configured local PostgreSQL connection passed `check --database default` and a read-only `SELECT 1`, and `showmigrations` shows all migrations applied. The current full backend suite passes 117 tests (including PostgreSQL `ConcurrentSaleTests`, Admin-only `analytics`/CSV/forecast tests, and mocked `ai_assistant` security/rate-limit tests), and `spectacular --validate` passes with 23 OpenAPI paths. Five persistent registration tests cover the registration endpoint, including password hashing, successful Admin membership creation, required fields, and malformed email. There is no separate custom-user model test module.
+- **Frontend (`frontend/`):** React 19 + Vite 8 + React Router 7 + Recharts 3 app organized under `src/{app,layouts,pages,components,services,utils}/`. Routes cover `/`, `/login`, `/register`, `/dashboard`, `/products`, `/products/new`, `/products/:productId/edit`, `/categories`, `/suppliers`, `/customers`, `/purchases`, `/purchases/new`, `/purchases/:purchaseId`, `/sales`, `/sales/new`, `/sales/:saleId`, `/reports`, `/forecast`, `/assistant`, and `*`. `AuthProvider` restores user, ordered memberships, and `csrfToken` via `GET /api/accounts/me/` in memory; `ProtectedRoute` redirects signed-out visitors to `/login`. `DashboardLayout` provides a multi-business selector (`<Outlet key={activeBusinessId ?? 'no-business'} />`), role-filtered sidebar (`Reports` and `Forecast` are Admin-only), and CSRF-protected sign out.
+- **Backend (`backend/`):** Django 6 + DRF 3 modular monolith with seven apps (`accounts`, `inventory`, `suppliers`, `customers`, `orders`, `analytics`, `ai_assistant`) and `drf-spectacular` serving `/api/schema/` and `/api/docs/` across **23** OpenAPI paths.
+  - `accounts`: custom `User` (`AbstractUser`), `Business`, `BusinessMembership`, owner signup, CSRF-protected session login/logout, `/api/accounts/me/`, and `IsBusinessMember` / `IsBusinessAdmin`.
+  - `inventory`, `suppliers`, `customers`: business-scoped CRUD ViewSets with search, pagination (20 default, 100 max), `is_archived` filtering, and Admin-only `DELETE` soft archiving. `ProductSerializer` enforces nonnegative prices/reorder levels, `(business, sku)` uniqueness, active same-business categories, and read-only `quantity_on_hand`.
+  - `orders`: immutable `PurchaseViewSet` and `SaleViewSet` (`GET` list/detail, `POST` create, `405` on `PUT`/`PATCH`/`DELETE`) with `transaction.atomic()`, ascending-ID `select_for_update()` locks, duplicate-line sale stock checks, historical unit cost/price snapshots, and synchronized `StockMovement` entries.
+  - `analytics`: Admin-only (`IsBusinessAdmin`) dashboard KPIs/charts, Inventory & Sales reports, formula-escaped CSV exports, and read-only moving-average demand forecasting (`forecasting.py`).
+  - `ai_assistant`: rate-limited (`ScopedRateThrottle`, `20/hour` default) Google Gemini integration (`GEMINI_API_KEY` backend-only) grounded on authorized summaries with `IsBusinessMember` and Staff `403` protection on `sales_summary`.
+- **Database & environment:** PostgreSQL (`backend/.env` ignored by Git, `backend/.env.example` holds placeholders) stores the `12` implemented models across `accounts`, `inventory`, `suppliers`, `customers`, and `orders`; `analytics` and `ai_assistant` are stateless service/view apps. All migrations are applied, `check --database default` passes, and `makemigrations --check --dry-run` reports no pending changes.
+- **Verified checks:** Backend full suite passes **117 tests** on PostgreSQL (`ConcurrentSaleTests` included), `spectacular --validate` passes (**23** paths), and frontend `build`, `lint`, and **13** `node --test` unit tests pass.
 
 ## Product purpose and users
 
-StockFlow AI is for small businesses that need a central place to manage products, purchases, sales, stock changes, and basic business reports.
+StockFlow AI gives small businesses a central web workspace to manage products, categories, suppliers, and customers, record immutable purchases and sales with traceable stock updates, review Admin analytics dashboards, CSV reports, and moving-average demand forecasts, and query a read-only AI Business Assistant.
 
-- **Admin:** Business owner or operations manager. Can manage members and business settings, work with business records, archive catalog/contact records, and view reports.
-- **Staff:** Inventory, purchasing, or sales worker. Can work with products, categories, suppliers, customers, purchases, and sales, and view stock and transaction history.
-- Customers and suppliers are records in the system, not user roles.
+- **Admin:** Business owner or operations manager. Can manage catalog/contact records (including Admin-only soft archiving), record/view purchases and sales, and view Admin-only analytics dashboards, reports, CSV exports, demand forecasts, and AI sales summaries.
+- **Staff:** Inventory, purchasing, or sales worker. Can manage catalog/contact records (without archiving), record/view purchases and sales, and query AI low-stock/forecast explanations (without access to financial dashboards, reports, or sales revenue summaries).
+- Customers and suppliers are managed business records, not user roles. Roles belong to `BusinessMembership`, allowing one user to hold different roles across multiple businesses.
 
-Roles belong to a user's `BusinessMembership`, not globally to the User. A person may belong to multiple businesses and have a different role in each. The first demonstration may use one business.
+## Implemented scope
 
-## Approved MVP scope
+1. Owner registration creates a `User`, `Business`, and initial `admin` `BusinessMembership`; login, session restoration, and logout use Django sessions and CSRF protection.
+2. Admin and Staff can create, view, and update categories, products, suppliers, and customers; only Admin can archive them (`is_archived=true`). Permanent deletion is not supported.
+3. Admin and Staff can record multi-item purchases and sales and view purchase and sale history/details. Transactions are immutable (`405` on edit/delete).
+4. Purchases increase stock and record positive movements; sales decrease stock, record negative movements, and reject oversells atomically using ordered PostgreSQL row locks.
+5. Admin can view the analytics dashboard (KPIs + Recharts), Inventory and Sales reports, formula-escaped CSV exports, and read-only moving-average demand forecasts.
+6. Business members can query the read-only, rate-limited Gemini AI Business Assistant grounded on authorized business context (with financial sales summaries restricted to Admin).
 
-1. Owner signup creates the first Business and initial Admin membership. Later users receive access after an Admin adds them.
-2. Admin and Staff can create, view, and update products, categories, suppliers, and customers. Only Admin can archive these records.
-3. Admin and Staff can record multi-item purchases and sales and view stock/transaction history.
-4. Purchases increase stock; sales decrease stock. Stock changes and their transaction records must be atomic and traceable.
-5. A sale must not oversell available stock, including under concurrent requests.
-6. Admin can manage members/roles and supported business settings, and can view the dashboard, reports, and CSV exports. Staff cannot do these Admin-only actions.
-7. Historical purchases and sales are retained. The MVP does not support editing, cancelling, or permanently deleting transactions; permanent deletion of records is not supported.
-
-### Later or outside core MVP
-
-- Demand forecasting and the read-only AI business assistant are later features. AI may explain authorized data but must not directly change inventory.
-- Accounting, payment processing, and e-commerce are outside the project scope.
-- Docker, CI/CD, and a deployment demonstration are later delivery milestones, not prerequisites for completing core inventory workflows.
-- Celery notifications and Kubernetes are optional extensions, not core MVP requirements.
+Accounting, payment processing, and e-commerce are outside the project scope.
 
 ## Architecture summary
 
-Browser/React sends HTTPS JSON requests to Django REST Framework. The backend authenticates the user, checks membership and role permissions, validates input, applies business rules, and uses the Django ORM to read/write PostgreSQL. The browser is untrusted; authorization, business rules, and data isolation are enforced by the backend.
-
-The initial model layer is implemented across accounts, inventory, suppliers, customers, and orders. `accounts.User` is the configured custom user; Business and membership models are also assigned to `accounts`. Owner registration and session login/logout are implemented in `accounts`. Category/Product/Supplier/Customer and purchase/sale creation endpoints apply business membership checks. Product stock is read-only through the catalog API; purchase/sale services atomically update transaction rows, stock, and stock movements, and sales recheck availability while holding ordered product row locks. The OpenAPI schema is at `/api/schema/` and Swagger UI is at `/api/docs/`. Transaction listing/correction and reporting are not implemented. Analytics and the later AI assistant remain scaffolds.
+React communicates over `/api/...` (proxied in development via Vite) with Django REST Framework using session cookies and `X-CSRFToken`. The backend authenticates sessions, checks `IsBusinessMember` / `IsBusinessAdmin`, validates serializers/query params, executes atomic ORM queries/writes against PostgreSQL, and calls Google Gemini over HTTPS using backend-only credentials (`GEMINI_API_KEY`).
 
 ## Conceptual data model
 
-Business, User, BusinessMembership, Category, Product, Supplier, Customer, Purchase, PurchaseItem, Sale, SaleItem, and StockMovement.
+`User`, `Business`, `BusinessMembership`, `Category`, `Product`, `Supplier`, `Customer`, `Purchase`, `PurchaseItem`, `Sale`, `SaleItem`, and `StockMovement`.
 
-- A Business has many memberships, products, categories, suppliers, customers, purchases, sales, and stock movements.
-- BusinessMembership connects one User to one Business and stores Admin or Staff. Enforce uniqueness for `(business_id, user_id)`.
-- Product belongs to one Business and optionally one Category. SKU is unique within a Business.
-- Purchase has one or more PurchaseItems; Sale has one or more SaleItems. Each item refers to one Product.
-- Any product on a transaction item must belong to the same Business as the transaction.
-- A StockMovement belongs to a Business and Product and references exactly one purchase or sale line item. Purchase deltas are positive and sale deltas negative.
-
-The ER diagram is conceptual and does not show every implemented field or constraint. Current quantity is stored on Product alongside the movement ledger; purchase/sale creation services update both atomically.
+- `BusinessMembership` enforces unique `(business_id, user_id)` and `role in ('admin', 'staff')`.
+- `Product` belongs to one `Business` and optional `Category`; `(business, sku)` is unique; `quantity_on_hand >= 0` and `reorder_level >= 0`.
+- `Purchase` / `Sale` contain one or more `PurchaseItem` / `SaleItem` rows referencing same-business active products with positive quantities and nonnegative historical cost/price snapshots.
+- `StockMovement` references either one `PurchaseItem` (`quantity_delta > 0`) or one `SaleItem` (`quantity_delta < 0`).
 
 ## Non-negotiable business and security rules
 
-- Scope every business-owned read and write to the authenticated user's membership. Never trust a client-supplied business ID, role, or hidden UI control as authorization.
-- Validate all requests on the backend; frontend validation is only for usability.
-- Transaction line-item quantities must be positive; stock must never go below zero.
-- Purchase/sale header, line items, stock changes, and movements commit together or roll back together.
-- Use database concurrency control so simultaneous sales cannot oversell stock.
-- Use decimal arithmetic for monetary values.
-- Use framework password hashing. Keep credentials and API keys out of source control; do not expose secrets in logs.
-- Preserve transaction history. Future correction/cancellation workflows must be separately designed and auditable.
+- Scope every business-owned read and write to the authenticated user's membership (`business_id` from URL). Never trust client-supplied business IDs, roles, or UI visibility as authorization.
+- Validate all inputs on the backend; frontend validation is for usability only.
+- Keep transaction quantities positive, stock nonnegative, monetary values in `Decimal`, and purchase/sale writes atomic with ordered row locks.
+- Keep passwords hashed and secrets (`SECRET_KEY`, `DB_PASSWORD`, `GEMINI_API_KEY`) out of source control and client code.
+- Keep demand forecasting and the AI Business Assistant strictly advisory and read-only.
 
 ## Verification expectations
 
-Purchase/sale creation has focused tests for business permissions and isolation, normal stock/ledger changes, invalid and empty items, overselling, mid-transaction rollback, and concurrent PostgreSQL sales. The concurrent test uses `TransactionTestCase` and separate connections; the full backend suite currently passes 88 tests. Product catalog tests also confirm stock cannot be changed through product create/update requests. API documentation tests verify schema inclusion of transaction creation routes and Swagger UI access; schema generation and validation pass. Reports/exports and their business restrictions remain future work and must be tested when implemented. Do not claim a feature passes until code and tests actually verify it.
-
-## Open decisions to preserve
-
-- Exact Admin-editable business settings and owner signup details.
-- Production frontend/API origin, session-cookie, and CSRF trusted-origin configuration.
-- Archive/restore behavior for records referenced by transactions.
-- Reporting periods and currency.
-- Returns, cancellations, damaged stock, and manual stock adjustments.
-- Whether three decimal places are sufficient for quantities and which unit-of-measure rules apply.
-- Currency rules for monetary fields, which currently use two decimal places without a currency field.
-- Whether cross-business validation should later be reinforced with database-specific constraints or triggers.
-- Supported responsive viewport sizes and numeric performance/availability targets. Performance targets are intentionally deferred until expected usage and deployment are known.
-
-Do not silently resolve these during coding. Raise a concise decision request when one blocks the current task.
+The backend suite passes **117 tests** on PostgreSQL covering auth/CSRF, registration, permissions, business isolation, catalog/contact validation and archiving, purchase/sale stock updates, rollbacks, `ConcurrentSaleTests`, transaction immutability/read routes, analytics aggregations, formula-escaped CSV exports, moving-average forecast math, mocked Gemini assistant security/throttling, and OpenAPI schema/Swagger access (`23` paths). The frontend passes `vite build`, `eslint`, and **13** `node --test` unit tests. Do not claim a feature or live runtime check passes unless verified directly.
 
 ## Documentation map
 
-- `README.md`: newcomer overview, current status, MVP, stack, and links.
-- `docs/api-reference.md`: Postman setup and implemented API endpoints reference.
-- `docs/01-requirements/problem-statement.md`: problem, users, outcome, and boundaries.
-- `docs/01-requirements/functional-requirements.md`: MVP feature boundary, role matrix, FR-01 to FR-26, acceptance checks.
-- `docs/01-requirements/non-functional-requirements.md`: quality/security requirements and suggested verification.
-- `docs/02-architecture/system-architecture.md`: modular monolith, Mermaid request-flow diagram, current APIs including OpenAPI/Swagger, boundaries, and deployment direction.
-- `docs/03-database-design/database-design.md`: initial Django model mapping, conceptual ER diagram, relationships, implemented constraints, limitations, and remaining schema decisions.
-- `docs/04-learning-journal/day-01.md`: historical Day 1 planning journal; its statement that no application code existed predates the current app scaffolding.
-- `docs/04-learning-journal/day-02.md`: Django project setup and database integration notes.
-- `docs/04-learning-journal/day-03.md`: custom User foundation, verification, local database migration caveat, and remaining authentication work.
-- `docs/04-learning-journal/day-04.md`: Product pricing fields, serializer validation, migration verification, and the later read-only stock API invariant.
-- `docs/04-learning-journal/day-05.md`: Supplier/customer CRUD APIs, trusted business context, relationship overview, and verification.
-- `docs/04-learning-journal/day-06.md`: Purchase/sale request flow, atomic stock updates, ordered row locks, oversell prevention, and verified tests.
-- `docs/04-learning-journal/day-07.md`: Unit vs. integration tests, registration/permission/order/inventory coverage, OpenAPI/Swagger validation, verified test results, and Sprint 1 readiness decision.
-- `docs/04-learning-journal/day-08.md`: React + Vite setup, routing, and auth forms integration.
-- `docs/04-learning-journal/day-09.md`: End-to-end session/CSRF authentication flow, session restoration, protected routes, and logout.
-- `docs/04-learning-journal/day-10.md`: Controlled React forms/lists for products, categories, suppliers, and customers, and the React → Django → PostgreSQL data flow.
-- `docs/04-learning-journal/day-11.md`: Dynamic multi-item purchase/sale forms, list/detail views, stock validation, and why backend validation is mandatory.
-- `docs/04-learning-journal/day-12.md`: Django ORM aggregations, Recharts visualizations, Admin-only inventory/sales reports, and CSV export with formula-injection protection.
-- `docs/04-learning-journal/day-13.md`: Simple moving-average demand forecasting, stockout risk classification, reorder calculations, and forecasting limitations.
-- `docs/04-learning-journal/day-14.md`: Backend-only Gemini API integration, role-aware context construction, read-only AI safety, rate limiting, and Sprint 2 review.
+- `README.md`: project overview, implemented capabilities, setup, verification commands, and links.
+- `frontend/README.md`: React + Vite structure, implemented routes, session/CSRF handling, and checks.
+- `docs/api-reference.md`: Postman setup and all 23 implemented API endpoints.
+- `docs/01-requirements/problem-statement.md`: problem, target users, implemented solution, and scope boundaries.
+- `docs/01-requirements/functional-requirements.md`: implemented role matrix, FR-01 to FR-23, and verified acceptance checks.
+- `docs/01-requirements/non-functional-requirements.md`: implemented security, integrity, usability, and verification guarantees (NFR-01 to NFR-17).
+- `docs/02-architecture/system-architecture.md`: implemented modular monolith architecture, Mermaid diagram, all 7 Django apps, request flow, and trust boundaries.
+- `docs/03-database-design/database-design.md`: all 12 Django models, ER diagram, DB/serializer constraints, and stock representation notes.
+- `docs/04-learning-journal/day-01.md` to `day-14.md`: daily learning journals from planning through Day 14 AI Business Assistant.
 
 ## Working style for AI-assisted sessions
 

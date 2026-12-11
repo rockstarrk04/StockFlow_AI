@@ -1,79 +1,58 @@
 # System Architecture
 
-## Architecture style
+## Architecture Style
 
-StockFlow AI will start as a **modular monolith**. The backend is one Django deployment with modules grouped by business responsibility. This keeps local development and deployment manageable while preserving clear boundaries that can be tested independently.
+StockFlow AI is implemented as a **modular monolith**: one Django REST Framework deployment organized into seven business-focused apps, paired with a React + Vite single-page frontend and a PostgreSQL database.
 
-## High-level components
+## High-Level Components
 
 ```mermaid
 flowchart LR
     user[Business user] --> browser[Web browser]
-    browser --> react[React frontend]
-    react -->|HTTPS JSON request| api
+    browser --> react[React + Vite frontend]
+    react -->|Same-origin /api JSON + session cookie + CSRF| api
 
     subgraph backend["Django REST Framework modular monolith"]
-        api[API endpoints] --> auth[Authentication and business membership/role checks]
-        auth --> validation[Serializer and request validation]
-        validation --> services[Business services]
-        services --> modules[Accounts, inventory, transactions, analytics]
+        api[URL Router & Views] --> auth[Session Auth + IsBusinessMember / IsBusinessAdmin]
+        auth --> validation[DRF Serializers & Query Parsers]
+        validation --> services[Services: orders, analytics, forecasting, ai_assistant]
+        services --> modules[accounts, inventory, suppliers, customers, orders, analytics, ai_assistant]
         modules --> orm[Django ORM]
     end
 
-    orm -->|Queries and updates| db[(PostgreSQL)]
+    orm -->|Queries, locks & transactions| db[(PostgreSQL)]
     db -->|Results| orm
-    orm --> modules
-    modules --> services
-    services --> api
-    api -->|JSON response| react
+    services -->|HTTPS + x-goog-api-key| gemini[Google Gemini API]
+    gemini -->|Grounded text answer| services
+    api -->|JSON or text/csv response| react
 ```
 
-- **React frontend:** Renders screens, collects input, and calls the API. It provides usability validation and displays API results; it is not the authority for permissions or inventory rules. Its `frontend/src/` folders separate route definitions and auth state (`app/`), screens (`pages/`), shared shells (`layouts/`), reusable UI (`components/`), API requests (`services/`), and validation helpers (`utils/`). Responsive Login and Register pages use the existing Django session endpoints; registration redirects to Login because it does not create a session. `AuthProvider` restores the in-memory user and memberships from `GET /api/accounts/me/` on startup. Protected workspace routes cover `/dashboard` (Admin analytics KPIs, Recharts visualizations, and low-stock/top-seller tables; Staff workspace overview without restricted metrics), `/products`, `/products/new`, `/products/:productId/edit`, `/categories`, `/suppliers`, `/customers`, `/purchases`, `/purchases/new`, `/purchases/:purchaseId`, `/sales`, `/sales/new`, `/sales/:saleId`, `/reports` (Admin-only inventory/sales reports and CSV exports), `/forecast` (Admin-only moving-average demand forecast and reorder recommendations), and `/assistant` (read-only AI Business Assistant chat). When multiple memberships exist, users select an active business, workspace state resets cleanly, and navigation entries are filtered by that membership's role. This filtering affects presentation only; backend permissions remain authoritative.
-- **Django REST Framework backend:** Authenticates users, enforces role and business access, validates requests, applies business rules, and returns API responses.
-- **PostgreSQL database:** Stores users, business records, transactions, and inventory state with relational constraints and transaction support.
+- **React frontend (`frontend/`):** Renders screens, handles client-side usability validation, and communicates with Django via `/api/...` (proxied by Vite in local dev). Folders under `frontend/src/` separate routing and in-memory auth (`app/`), shared page shells (`layouts/`), screens (`pages/`), reusable UI (`components/`), API helpers (`services/`), and validation utilities (`utils/`).
+- **Django REST Framework backend (`backend/`):** Authenticates sessions, checks per-business membership and role permissions, validates input, runs business logic and ORM aggregations, and serves JSON or CSV responses.
+- **PostgreSQL database:** Stores users, businesses, memberships, catalog, contacts, transactions, and stock movements with relational constraints, `PROTECT` foreign keys, and row-level locking (`select_for_update()`).
 
-The browser is an untrusted client. Every protected read and write is authorized by the backend and scoped to the user's business membership.
+## Implemented Backend Modules
 
-## Planned backend modules
+1. **`accounts`:** Custom `User` (`AbstractUser`), `Business`, `BusinessMembership` (`admin` / `staff` per business), atomic owner registration (`POST /api/accounts/register/`), CSRF-protected session login (`GET`/`POST /api/accounts/login/`), current-session lookup (`GET /api/accounts/me/`), session logout (`POST /api/accounts/logout/`), and reusable `IsBusinessMember` / `IsBusinessAdmin` DRF permissions.
+2. **`inventory`:** `Category`, `Product`, and `StockMovement` models, `BusinessScopedModelSerializer` / `BusinessScopedModelViewSet`, `InventoryPagination` (20 default, 100 max), search/category/archive filters, and Admin-only soft archiving (`DELETE`). Product `quantity_on_hand` is read-only through catalog endpoints, and `(business, sku)` uniqueness and active-category rules are enforced.
+3. **`suppliers` & `customers`:** Business-scoped `Supplier` and `Customer` models and CRUD ViewSets reusing `BusinessScopedModelViewSet` and `BusinessScopedModelSerializer` (name search, archive filter, Admin-only archive).
+4. **`orders`:** `Purchase`, `PurchaseItem`, `Sale`, and `SaleItem` models; immutable `PurchaseViewSet` and `SaleViewSet` (`GET` list/detail, `POST` create, `405` on `PUT`/`PATCH`/`DELETE`); and atomic `create_purchase` / `create_sale` services (`transaction.atomic()`, ordered `select_for_update()` product locks, duplicate-line stock checks, and synchronized `StockMovement` ledger entries).
+5. **`analytics`:** Admin-only (`IsBusinessAdmin`) ORM aggregation views and services (`services.py`, `forecasting.py`) providing dashboard KPIs, Recharts time-series/category data, top-selling products, low-stock watchlist, Inventory and Sales reports, formula-escaped CSV exports, and read-only moving-average demand forecasting (`FR-22`).
+6. **`ai_assistant`:** Rate-limited (`ScopedRateThrottle`, `20/hour` default) Google Gemini API integration (`POST /api/businesses/<business_id>/ai-assistant/chat/`) using backend-only credentials (`GEMINI_API_KEY`), grounded on authorized `analytics` context, enforcing `IsBusinessMember` and blocking Staff access to Admin-only `sales_summary` data (`FR-23`).
+7. **API schema & documentation:** `drf-spectacular` serves the OpenAPI schema (`GET /api/schema/`) and Swagger UI (`GET /api/docs/`) covering **23** paths.
 
-The Django backend is organized as a set of business-focused apps. Initial data models are implemented for the core MVP records:
+## Request Flow
 
-- `accounts`: the custom `User` model (based on Django's `AbstractUser`), businesses, business memberships, owner registration, Django session login/logout/current-session lookup, and reusable business membership/Admin DRF permission checks. JWT is not used.
-- `inventory`: products, categories, and stock movements. Business-scoped Category and Product ViewSets apply membership permissions and queryset scoping, support search/filtering and pagination, and archive on Admin-only `DELETE`. Product stock is read-only through these catalog endpoints; purchase/sale services change stock and record its movement.
-- `suppliers` and `customers`: business-scoped contact records and CRUD ViewSets. Their endpoints assign the business from trusted serializer context, reject client-supplied business IDs, require a name, support name search and archive filtering, and archive on Admin-only `DELETE`.
-- `orders`: business-scoped purchase and sale list, detail, and creation endpoints and services. They validate active, same-business line items and contacts, atomically update transaction records, product quantities, and the stock-movement ledger, and expose immutable transaction history (`GET` list/detail, `POST` create). Sales lock products in ascending ID order and recheck stock while holding those locks.
-- **API reference:** `drf-spectacular` generates the OpenAPI schema at `/api/schema/` and serves Swagger UI at `/api/docs/`.
-- `analytics`: Admin-only ORM aggregation endpoints for dashboard KPIs, Recharts series (`sales_by_date`, `stock_by_category`), top-selling products, low-stock items, inventory/sales reports, formula-escaped CSV exports, and read-only moving-average demand forecasting (`forecasting.py`, `FR-22`).
-- `ai_assistant`: read-only Google Gemini API integration (`FR-23`) using backend-only credentials (`GEMINI_API_KEY`), grounded on authorized `analytics` summaries, scoped by business membership and role (`IsBusinessMember`, blocking Staff access to Admin financial `sales_summary` data), and protected by DRF `ScopedRateThrottle`.
+1. User interacts with a React screen (e.g., recording a sale, viewing reports, or asking the AI assistant).
+2. React sends an HTTP request to `/api/...` with `credentials: 'include'` (and `X-CSRFToken` on unsafe methods).
+3. Django `CsrfViewMiddleware` and DRF `SessionAuthentication` authenticate the session; `IsBusinessMember` or `IsBusinessAdmin` verifies the user's membership and role for the `business_id` URL parameter.
+4. Serializers or query parsers validate input and reject unexpected/read-only fields or cross-business references.
+5. ViewSets or services execute ORM queries, atomic row-locked writes (`orders`), SQL aggregations (`analytics`), or grounded Gemini HTTPS calls (`ai_assistant`).
+6. Django returns JSON (or `text/csv` for report exports) to React for display.
 
-Supplier/customer, catalog, purchase/sale list/detail/create, Admin analytics/CSV export/demand-forecast, and AI Business Assistant APIs are implemented; stock-movement listing, transaction correction workflows, and member/settings management remain to be implemented. Other business-resource endpoints must apply membership/role permissions and scope their queries. Business and membership models are assigned to `accounts`.
+## Data and Trust Boundaries
 
-## Request flow
-
-1. A user interacts with a React screen.
-2. The frontend sends an HTTP request to a Django REST Framework endpoint.
-3. Authentication identifies the user; backend permissions check the user's role and business access.
-4. The serializer validates the request data.
-5. A view or service applies business rules and uses the Django ORM.
-6. PostgreSQL persists the result. Purchase and sale creation use a database transaction; affected product rows are locked in a consistent order, and sales recheck available stock under those locks.
-7. The API returns a response, which the frontend displays.
-
-## Data and trust boundaries
-
-- The browser and its submitted data are untrusted.
-- The backend is responsible for validation, authorization, and all inventory decisions.
-- Every business-owned query and mutation must be scoped to the authorized business.
-- Django reads its secret key, debug flag, allowed hosts, and database connection values from environment-specific configuration (`backend/.env` locally, deployment environment variables in hosted environments). The local `.env` is ignored by Git; only a placeholder template is committed.
-- Session-cookie login uses CSRF protection. Browser clients first obtain a CSRF token from the login endpoint and send it with the login POST. The current-session endpoint verifies the cookie and returns safe account/membership data; React auth state is restored from this response and is not itself an authorization boundary.
-- The AI Business Assistant calls Google Gemini over HTTPS from Django only, using `GEMINI_API_KEY` from `backend/.env` and trimmed authorized business context; it is read-only and cannot change business records.
-- Redis/Celery and Kubernetes are not part of the core MVP request path.
-
-## Deployment direction
-
-During development, the frontend, backend, and database may run as separate local processes. Docker Compose and cloud deployment are planned for later milestones. Redis/Celery and Kubernetes are optional extensions and are not required to establish the MVP architecture.
-
-## Architecture decisions to revisit
-
-- Django session authentication is selected for the current API; review cookie lifetime and cross-origin behavior when deploying.
-- Decide whether the frontend and API share an origin in production; this affects CORS and cookie/token handling.
-- Revisit separate deployment or service boundaries only if operational needs justify the extra complexity.
+- The browser is untrusted; frontend validation and role-filtered sidebar links are usability conveniences only.
+- Every business-owned query and mutation is scoped by `business_id` on the server.
+- Secrets (`SECRET_KEY`, `DB_PASSWORD`, `GEMINI_API_KEY`) live only in `backend/.env` (or process environment variables) and are never sent to the client or committed to Git.
+- Both demand forecasting and the AI Business Assistant are strictly read-only and cannot modify `Product` stock or transaction records.

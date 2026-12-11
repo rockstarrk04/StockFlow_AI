@@ -1,41 +1,35 @@
 # Problem Statement
 
-## Project summary
+## Project Summary
 
-StockFlow AI is an inventory and business operations platform for small businesses. It aims to give authorized users one place to manage products, record purchases and sales, monitor stock, and review basic business activity.
+StockFlow AI is an inventory and business operations platform for small businesses. It gives authorized business owners and staff a central web application to manage products, categories, suppliers, and customers, record purchases and sales, maintain traceable stock balances, review analytics and demand forecasts, and query a read-only AI Business Assistant.
 
 ## Problem
 
-Small businesses may track products, purchases, and sales in separate spreadsheets or manual records. This makes it difficult to keep stock counts current, identify low-stock products, and trace why inventory changed. Inaccurate or disconnected records can lead to avoidable stock shortages, overselling, and unreliable business summaries.
+Small businesses often track products, purchases, and sales in disconnected spreadsheets or manual logs. That makes it hard to keep stock counts current, spot low-stock items early, prevent overselling, and trace why stock levels changed.
 
-## Target users
+## Target Users
 
-- **Business owner or operations manager (Admin):** Oversees the business's inventory workflows, manages team access, and reviews business reports.
-- **Inventory, purchasing, or sales staff (Staff):** Handles day-to-day product and contact updates, purchases, and sales.
+- **Business owner or operations manager (Admin):** Registers the business, manages catalog and contact records (including archiving), processes purchases and sales, reviews analytics dashboards, reports, CSV exports, and demand forecasts, and queries all AI assistant modes.
+- **Inventory, purchasing, or sales staff (Staff):** Creates and updates products, categories, suppliers, and customers, records and views purchases and sales, and uses the AI assistant for operational low-stock and forecast explanations (without access to Admin-only archiving, financial dashboards, reports, or sales revenue summaries).
 
-Customers and suppliers are business records managed by users; they are not user roles in the MVP. A user's role is assigned for each business they belong to, so the same person may have different access in different businesses. The functional requirements define the MVP permissions for each role.
+Customers and suppliers are business records managed within the application, not user login roles. A user's role belongs to their `BusinessMembership` for each business, so one user can belong to multiple businesses with different roles.
 
-## Proposed solution
+## Implemented Solution
 
-Build a web application with a React frontend, a Django REST Framework API, and a PostgreSQL database. The application will connect product records with purchase, sale, and stock movement history. The backend will enforce access permissions and inventory rules so that users cannot rely on client-side checks alone.
+StockFlow AI is implemented with a **React** frontend, a **Django REST Framework** API backend, and a **PostgreSQL** database:
+- Business-scoped REST APIs enforce authentication, membership, role checks, and request validation on the server.
+- Purchases and sales run inside atomic database transactions that lock affected product rows and keep `Product.quantity_on_hand` synchronized with `StockMovement` history.
+- Admin analytics endpoints aggregate inventory valuation, sales trends, and moving-average demand forecasts directly from PostgreSQL.
+- The AI Business Assistant grounds Google Gemini responses on trimmed, authorized backend data and cannot mutate inventory or transactions.
 
-## MVP outcome
+## Scope and Boundaries
 
-An authorized user should be able to manage products and related records, record purchases and sales, and see stock updated consistently. A sale must not reduce stock below zero, and stock changes must be traceable. The MVP will also provide basic inventory and sales summaries.
+The current implementation covers small-business inventory operations, transaction recording/history, Admin analytics/CSV reporting, moving-average demand forecasting, and read-only AI explanations. Accounting, payment processing, and e-commerce storefront functionality are outside the project scope.
 
-## Scope and boundaries
+## Verified Criteria
 
-The initial project focuses on small-business inventory workflows. It is not intended to replace accounting software, process payments, run an e-commerce storefront, or provide a full enterprise resource planning (ERP) system.
-
-The data model isolates records belonging to different businesses. A user may belong to more than one business and can have a different role in each. The first demonstration may use one business.
-
-Demand forecasting and a read-only AI assistant are later features, not prerequisites for the MVP. Any future AI feature may explain authorized business data and recommendations, but must not directly change inventory.
-
-## Success criteria
-
-- Users can complete the MVP product, purchase, and sales workflows.
-- Purchases and sales update stock and transaction history consistently, including when an operation fails.
-- A sale cannot oversell available stock.
-- Users can access only business records they are authorized to use.
-- Automated tests cover the critical inventory and authorization rules.
-- The project is documented well enough to demonstrate and explain its behavior accurately.
+- Owner registration creates a User, Business, and Admin membership atomically; session login/logout and session restoration use Django sessions with CSRF protection.
+- Catalog, contact, and transaction endpoints isolate data by business membership and enforce Admin vs. Staff permissions.
+- Purchases and sales update stock and movement history atomically, and concurrent PostgreSQL sales cannot oversell available stock.
+- Admin dashboard analytics, reports, CSV exports, moving-average forecasting, and role-scoped AI assistant behaviors are covered by automated backend and frontend tests.
