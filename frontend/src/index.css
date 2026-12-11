@@ -844,6 +844,127 @@ a {
   margin-top: 16px;
 }
 
+.staff-note {
+  margin-top: 14px;
+  max-width: none;
+  white-space: normal;
+}
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.kpi-card {
+  padding: 18px 20px;
+  background: #fff;
+  border: 1px solid #dfe5ee;
+  border-radius: 12px;
+}
+
+.kpi-card-warn {
+  border-color: #fedf89;
+  background: #ffcf6614;
+}
+
+.kpi-label {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.825rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.kpi-value {
+  margin: 8px 0 4px;
+  color: #172b4d;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.kpi-meta {
+  margin: 0;
+  color: #58677d;
+  font-size: 0.85rem;
+}
+
+.charts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.charts-grid .panel-card {
+  margin-bottom: 0;
+  min-width: 0;
+}
+
+.chart-panel {
+  min-width: 0;
+}
+
+.chart-container {
+  width: 100%;
+  height: 260px;
+}
+
+.tab-bar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+}
+
+.tab-button {
+  min-height: 40px;
+  padding: 8px 16px;
+  color: #46566e;
+  background: #fff;
+  border: 1px solid #dfe5ee;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tab-button-active {
+  color: #fff;
+  background: #2458a6;
+  border-color: #2458a6;
+}
+
+.checkbox-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #34445c;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.report-summary-grid {
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e6ebf2;
+}
+
+.report-section-heading {
+  margin-top: 24px;
+}
+
+@media (max-width: 960px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .charts-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .page-message {
   max-width: 720px;
   margin: 0 auto;
@@ -909,7 +1030,8 @@ a {
   }
 
   .detail-summary-grid,
-  .order-item-fields {
+  .order-item-fields,
+  .kpi-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }

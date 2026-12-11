@@ -87,3 +87,33 @@ export async function apiRequest(path, options = {}) {
 
   return data
 }
+
+export async function downloadApiFile(path, fallbackFilename) {
+  const normalizedPath = path.replace(/^\/+/, '')
+  const response = await fetch(`${API_BASE_URL}/${normalizedPath}`, {
+    credentials: 'include',
+    method: 'GET',
+  })
+
+  if (!response.ok) {
+    const contentType = response.headers.get('content-type') || ''
+    const data = contentType.includes('application/json')
+      ? await response.json()
+      : await response.text()
+    throw new ApiError(response, data)
+  }
+
+  const disposition = response.headers.get('content-disposition') || ''
+  const filenameMatch = disposition.match(/filename="([^"]+)"/)
+  const filename = filenameMatch?.[1] || fallbackFilename
+  const blob = await response.blob()
+
+  const objectUrl = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = objectUrl
+  link.download = filename
+  document.body.append(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(objectUrl)
+}

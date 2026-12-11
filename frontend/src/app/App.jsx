@@ -13,6 +13,7 @@ import PurchaseDetailPage from '../pages/PurchaseDetailPage.jsx'
 import PurchaseFormPage from '../pages/PurchaseFormPage.jsx'
 import PurchasesPage from '../pages/PurchasesPage.jsx'
 import RegisterPage from '../pages/RegisterPage.jsx'
+import ReportsPage from '../pages/ReportsPage.jsx'
 import SaleDetailPage from '../pages/SaleDetailPage.jsx'
 import SaleFormPage from '../pages/SaleFormPage.jsx'
 import SalesPage from '../pages/SalesPage.jsx'
@@ -60,6 +61,7 @@ export default function App() {
             <Route path="/sales" element={<SalesPage />} />
             <Route path="/sales/new" element={<SaleFormPage />} />
             <Route path="/sales/:saleId" element={<SaleDetailPage />} />
+            <Route path="/reports" element={<ReportsPage />} />
           </Route>
         </Route>
         <Route path="*" element={<NotFoundPage />} />
