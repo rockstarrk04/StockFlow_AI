@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
+  buildOrderPayload,
   buildProductPayload,
+  computeOrderPreviewTotal,
+  validateOrderForm,
   validateProductForm,
   validateSimpleName,
 } from './validation.js'
@@ -64,4 +67,69 @@ test('buildProductPayload trims strings, converts category, and omits quantity_o
     reorder_level: '5.000',
   })
   assert.equal('quantity_on_hand' in payload, false)
+})
+
+test('validateOrderForm requires valid quantities, explicit prices, and checks duplicate-row sale stock', () => {
+  const productsById = new Map([
+    [1, { id: 1, name: 'Milk', sku: 'MILK-1', quantity_on_hand: '3.000' }],
+  ])
+
+  const invalidPurchase = validateOrderForm({
+    isSale: false,
+    items: [{ product: '1', quantity: '0', unit_cost: '' }],
+    priceField: 'unit_cost',
+    priceLabel: 'Unit cost',
+    productsById,
+  })
+  assert.equal(
+    invalidPurchase.itemErrors[0].quantity,
+    'Quantity must be greater than 0.',
+  )
+  assert.equal(
+    invalidPurchase.itemErrors[0].unit_cost,
+    'Unit cost is required.',
+  )
+
+  const oversoldSale = validateOrderForm({
+    isSale: true,
+    items: [
+      { product: '1', quantity: '2.000', unit_price: '5.00' },
+      { product: '1', quantity: '1.500', unit_price: '5.50' },
+    ],
+    priceField: 'unit_price',
+    priceLabel: 'Unit price',
+    productsById,
+  })
+  assert.match(
+    oversoldSale.itemErrors[0].quantity,
+    /Insufficient stock \(3\.000 available, 3\.500 requested\)/,
+  )
+  assert.match(
+    oversoldSale.itemErrors[1].quantity,
+    /Insufficient stock \(3\.000 available, 3\.500 requested\)/,
+  )
+})
+
+test('buildOrderPayload and computeOrderPreviewTotal preserve exact decimal totals', () => {
+  const items = [
+    { product: '1', quantity: '2.500', unit_price: '4.20' },
+    { product: '2', quantity: '1.000', unit_price: '3.50' },
+  ]
+
+  assert.deepEqual(
+    buildOrderPayload({
+      contactField: 'customer',
+      contactId: '',
+      items,
+      priceField: 'unit_price',
+    }),
+    {
+      customer: null,
+      items: [
+        { product: 1, quantity: '2.500', unit_price: '4.20' },
+        { product: 2, quantity: '1.000', unit_price: '3.50' },
+      ],
+    },
+  )
+  assert.equal(computeOrderPreviewTotal(items, 'unit_price'), '14.00')
 })

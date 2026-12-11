@@ -175,14 +175,18 @@ GET {{base_url}}/api/businesses/{{business_id}}/products/?search=coffee&category
 
 Collection responses are paginated and contain `count`, `next`, `previous`, and `results`.
 
-## Purchase and sale creation
+## Purchases and sales
 
-These routes require an authenticated Admin or Staff member of the business. Only transaction creation is implemented; listing, detail, update, and delete routes are not available.
+These routes require an authenticated Admin or Staff member of the business. Listing, detail, and creation are implemented; update and delete routes are not supported because recorded transactions are immutable in the MVP.
 
-| Method | Path | Required fields | Optional fields |
+| Method | Path | Purpose | Required / query / body notes |
 | --- | --- | --- | --- |
-| `POST` | `/api/businesses/{{business_id}}/purchases/` | `items`; each item requires `product`, `quantity`, `unit_cost` | `supplier` |
-| `POST` | `/api/businesses/{{business_id}}/sales/` | `items`; each item requires `product`, `quantity`, `unit_price` | `customer` |
+| `GET` | `/api/businesses/{{business_id}}/purchases/` | List purchases | Supports `?search=` (supplier, product name, or SKU), `?page=`, `?page_size=`. |
+| `GET` | `/api/businesses/{{business_id}}/purchases/{{purchase_id}}/` | Retrieve purchase details | Returns header, `supplier_name`, `item_count`, `total_amount`, and line-item snapshots with `line_total`. |
+| `POST` | `/api/businesses/{{business_id}}/purchases/` | Record a purchase | Body: `items` (`product`, `quantity`, `unit_cost`), optional `supplier`. |
+| `GET` | `/api/businesses/{{business_id}}/sales/` | List sales | Supports `?search=` (customer, product name, or SKU), `?page=`, `?page_size=`. |
+| `GET` | `/api/businesses/{{business_id}}/sales/{{sale_id}}/` | Retrieve sale details | Returns header, `customer_name`, `item_count`, `total_amount`, and line-item snapshots with `line_total`. |
+| `POST` | `/api/businesses/{{business_id}}/sales/` | Record a sale | Body: `items` (`product`, `quantity`, `unit_price`), optional `customer`. |
 
 `items` must be a non-empty array. `quantity` must be positive, with up to three decimal places. Costs and prices must be nonnegative, with up to two decimal places. `supplier` and `customer` are IDs from the same business, or `null`. Every product must be active and belong to the URL business. Sales cannot exceed available stock.
 
@@ -239,4 +243,4 @@ Expected success: `201 Created` with the transaction and line-item details. A pu
 
 ## Not currently available
 
-The following are requirements or future work, not implemented API routes: transaction history/list/detail, transaction correction or cancellation, stock-movement history, dashboards, reports, CSV export, business-member management, and business settings. The Django admin site at `/admin/` is separate from the documented application API.
+The following are requirements or future work, not implemented API routes: transaction correction or cancellation, stock-movement history, dashboards, reports, CSV export, business-member management, and business settings. The Django admin site at `/admin/` is separate from the documented application API.

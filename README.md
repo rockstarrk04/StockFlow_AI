@@ -4,7 +4,7 @@ StockFlow AI is a planned inventory and business operations platform for small b
 
 ## Status
 
-**Initial data models, owner registration, session authentication, reusable role permission checks, and purchase/sale creation are in place.** Business-scoped Category, Product, Supplier, Customer, Purchase, and Sale creation APIs enforce business membership. Product stock is read-only through the catalog API; purchases increase stock and record positive movements, while sales decrease stock, record negative movements, and reject insufficient inventory. Each transaction and its stock changes are atomic, and sales lock affected product rows in ID order. Transaction history and reporting are still to be implemented. Registration creates a user, a business, and its initial Admin membership. Login and logout use Django sessions.
+**Initial data models, owner registration, session authentication, reusable role permission checks, catalog/contact management, and purchase/sale listing, detail, and creation workflows are in place.** Business-scoped Category, Product, Supplier, Customer, Purchase, and Sale APIs enforce business membership. Product stock is read-only through the catalog API; purchases increase stock and record positive movements, while sales decrease stock, record negative movements, and reject insufficient inventory. Each transaction and its stock changes are atomic, and sales lock affected product rows in ID order. Stock-movement listing, member/settings management, and reporting are still to be implemented. Registration creates a user, a business, and its initial Admin membership. Login and logout use Django sessions.
 
 ## Who it is for
 
@@ -31,7 +31,7 @@ The frontend source is organized under `frontend/src/`: `app/` owns routing and 
 
 Login and registration pages use the existing session-based account API and have responsive form layouts.
 
-The protected workspace includes a responsive shell, an overview empty state (until a backend summary endpoint exists), and connected screens for Products (`/products`, `/products/new`, `/products/:productId/edit`), Categories (`/categories`), Suppliers (`/suppliers`), and Customers (`/customers`) with search, filtering, pagination, controlled validation, and Admin-only archive confirmation. Its Sign out control ends the session through Django. For users with multiple business memberships, the header provides an active-business selector that reloads workspace data and filters navigation using the selected membership role; backend permissions remain authoritative.
+The protected workspace includes a responsive shell, an overview empty state (until a backend summary endpoint exists), and connected screens for Products (`/products`, `/products/new`, `/products/:productId/edit`), Categories (`/categories`), Suppliers (`/suppliers`), Customers (`/customers`), Purchases (`/purchases`, `/purchases/new`, `/purchases/:purchaseId`), and Sales (`/sales`, `/sales/new`, `/sales/:saleId`) with search, filtering, pagination, dynamic line items, available stock display, controlled validation, and Admin-only archive confirmation on catalog/contact records. Its Sign out control ends the session through Django. For users with multiple business memberships, the header provides an active-business selector that reloads workspace data and filters navigation using the selected membership role; backend permissions remain authoritative.
 
 The backend is planned as a modular monolith: one Django application organized into business-focused modules. The browser communicates with the API; the backend enforces authorization and inventory rules and uses PostgreSQL for persistent data.
 
@@ -52,6 +52,7 @@ The backend is planned as a modular monolith: one Django application organized i
 - [Day 8 learning journal](docs/04-learning-journal/day-08.md)
 - [Day 9 learning journal](docs/04-learning-journal/day-09.md)
 - [Day 10 learning journal](docs/04-learning-journal/day-10.md)
+- [Day 11 learning journal](docs/04-learning-journal/day-11.md)
 
 ## Getting started
 
@@ -98,7 +99,7 @@ Set the database variables to match your local PostgreSQL configuration. `DEBUG`
 
 The `.env` file is ignored by Git. Keep real secrets and database passwords there locally or in deployment secret configuration, and never put them in `.env.example`.
 
-The custom `accounts.User` model is configured and included in the initial accounts migration. The existing local database was migrated before this change and still has the old schema; do not expect a regular `migrate` to convert it. To use the new model locally, point `DB_NAME` at a new empty PostgreSQL database and run `python manage.py migrate` from `backend`. The old database is left untouched. Persistent registration tests cover successful creation of the user, business, and initial Admin membership; password validation; duplicate usernames; missing fields; malformed email; and rejection of client-supplied business and role fields. The full backend test suite contains 98 tests, including a PostgreSQL-only concurrent-sale test and API documentation tests. Django and migration checks pass.
+The custom `accounts.User` model is configured and included in the initial accounts migration. The existing local database was migrated before this change and still has the old schema; do not expect a regular `migrate` to convert it. To use the new model locally, point `DB_NAME` at a new empty PostgreSQL database and run `python manage.py migrate` from `backend`. The old database is left untouched. Persistent registration tests cover successful creation of the user, business, and initial Admin membership; password validation; duplicate usernames; missing fields; malformed email; and rejection of client-supplied business and role fields. The full backend test suite contains 102 tests, including a PostgreSQL-only concurrent-sale test and API documentation tests. Django and migration checks pass.
 
 ### Register a business owner
 
@@ -106,11 +107,13 @@ The public registration endpoint is `POST /api/accounts/register/`. Send a JSON 
 
 Successful requests return `201 Created` with the new user, business, and `admin` role. Validation errors return `400 Bad Request`; the password is never included in the response.
 
-### Record a purchase or sale
+### Record or inspect purchases and sales
 
-Authenticated Admin and Staff members can create transactions within their business:
+Authenticated Admin and Staff members can list, inspect, and create transactions within their business:
 
+- `GET /api/businesses/<business_id>/purchases/` and `GET /api/businesses/<business_id>/purchases/<purchase_id>/`
 - `POST /api/businesses/<business_id>/purchases/`
+- `GET /api/businesses/<business_id>/sales/` and `GET /api/businesses/<business_id>/sales/<sale_id>/`
 - `POST /api/businesses/<business_id>/sales/`
 
 Each request must include a nonempty `items` list. A purchase item requires `product`, positive `quantity`, and `unit_cost`; a sale item requires `product`, positive `quantity`, and client-submitted `unit_price`. The submitted costs and prices are stored on the transaction items as historical snapshots. `supplier` on a purchase and `customer` on a sale are optional. The server takes the business from the URL and rejects cross-business references.
