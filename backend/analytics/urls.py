@@ -2,6 +2,7 @@ from django.urls import path
 
 from .views import (
     DashboardAnalyticsView,
+    DemandForecastView,
     InventoryReportExportView,
     InventoryReportView,
     SalesReportExportView,
@@ -33,5 +34,10 @@ urlpatterns = [
         'analytics/sales-report/export/',
         SalesReportExportView.as_view(),
         name='business-sales-report-export',
+    ),
+    path(
+        'analytics/forecast/',
+        DemandForecastView.as_view(),
+        name='business-analytics-forecast',
     ),
 ]

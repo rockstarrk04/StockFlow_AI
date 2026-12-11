@@ -110,7 +110,7 @@ Logout uses authenticated, CSRF-protected `POST /api/accounts/logout/`. It inval
 
 The frontend protects `/dashboard` while session state is loading and redirects visitors without an authenticated user to Login. The dashboard Sign out action posts to the logout endpoint with the current CSRF token; after success it clears in-memory auth state and returns to Login. A failed logout is reported without showing a false success.
 
-For users with multiple business memberships, the dashboard allows selection of an active business and filters navigation entries by that membership's `admin` or `staff` role. Navigation visibility is not authorization: backend permission checks (`IsBusinessAdmin` / `IsBusinessMember`) continue to enforce access. Admins see analytics KPIs, Recharts visualizations, and the Admin-only `/reports` view (with CSV export), while Staff see workspace quick actions without restricted financial metrics.
+For users with multiple business memberships, the dashboard allows selection of an active business and filters navigation entries by that membership's `admin` or `staff` role. Navigation visibility is not authorization: backend permission checks (`IsBusinessAdmin` / `IsBusinessMember`) continue to enforce access. Admins see analytics KPIs, Recharts visualizations, the Admin-only `/reports` view (with CSV export), and the Admin-only `/forecast` moving-average demand forecast (`FR-22`, advisory only without mutating stock), while Staff see workspace quick actions without restricted financial metrics.
 
 ## Core acceptance checks
 
