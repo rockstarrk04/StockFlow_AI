@@ -11,6 +11,7 @@ const dashboardLinks = [
   { to: '/customers', label: 'Customers', roles: ['admin', 'staff'] },
   { to: '/purchases', label: 'Purchases', roles: ['admin', 'staff'] },
   { to: '/sales', label: 'Sales', roles: ['admin', 'staff'] },
+  { to: '/reports', label: 'Reports', roles: ['admin'] },
 ]
 
 export default function DashboardLayout() {

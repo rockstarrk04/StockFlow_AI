@@ -42,5 +42,9 @@ urlpatterns = [
         'api/businesses/<int:business_id>/',
         include('orders.urls'),
     ),
+    path(
+        'api/businesses/<int:business_id>/',
+        include('analytics.urls'),
+    ),
     path('admin/', admin.site.urls),
 ]

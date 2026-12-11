@@ -4,7 +4,7 @@ StockFlow AI is a planned inventory and business operations platform for small b
 
 ## Status
 
-**Initial data models, owner registration, session authentication, reusable role permission checks, catalog/contact management, and purchase/sale listing, detail, and creation workflows are in place.** Business-scoped Category, Product, Supplier, Customer, Purchase, and Sale APIs enforce business membership. Product stock is read-only through the catalog API; purchases increase stock and record positive movements, while sales decrease stock, record negative movements, and reject insufficient inventory. Each transaction and its stock changes are atomic, and sales lock affected product rows in ID order. Stock-movement listing, member/settings management, and reporting are still to be implemented. Registration creates a user, a business, and its initial Admin membership. Login and logout use Django sessions.
+**Initial data models, owner registration, session authentication, reusable role permission checks, catalog/contact management, purchase/sale listing, detail, and creation workflows, and Admin dashboard analytics, reports, and CSV exports are in place.** Business-scoped Category, Product, Supplier, Customer, Purchase, and Sale APIs enforce business membership, while analytics and CSV export endpoints enforce Admin membership (`IsBusinessAdmin`). Product stock is read-only through the catalog API; purchases increase stock and record positive movements, while sales decrease stock, record negative movements, and reject insufficient inventory. Each transaction and its stock changes are atomic, and sales lock affected product rows in ID order. Stock-movement listing and member/settings management are still to be implemented. Registration creates a user, a business, and its initial Admin membership. Login and logout use Django sessions.
 
 ## Who it is for
 
@@ -31,7 +31,7 @@ The frontend source is organized under `frontend/src/`: `app/` owns routing and 
 
 Login and registration pages use the existing session-based account API and have responsive form layouts.
 
-The protected workspace includes a responsive shell, an overview empty state (until a backend summary endpoint exists), and connected screens for Products (`/products`, `/products/new`, `/products/:productId/edit`), Categories (`/categories`), Suppliers (`/suppliers`), Customers (`/customers`), Purchases (`/purchases`, `/purchases/new`, `/purchases/:purchaseId`), and Sales (`/sales`, `/sales/new`, `/sales/:saleId`) with search, filtering, pagination, dynamic line items, available stock display, controlled validation, and Admin-only archive confirmation on catalog/contact records. Its Sign out control ends the session through Django. For users with multiple business memberships, the header provides an active-business selector that reloads workspace data and filters navigation using the selected membership role; backend permissions remain authoritative.
+The protected workspace includes a responsive shell and connected screens for Dashboard (`/dashboard`, showing Admin KPIs, Recharts visualizations, top-selling products, and low-stock watchlist, or a non-metric workspace view for Staff), Products (`/products`, `/products/new`, `/products/:productId/edit`), Categories (`/categories`), Suppliers (`/suppliers`), Customers (`/customers`), Purchases (`/purchases`, `/purchases/new`, `/purchases/:purchaseId`), Sales (`/sales`, `/sales/new`, `/sales/:saleId`), and Admin-only Reports & CSV Export (`/reports`) with search, filtering, pagination, dynamic line items, available stock display, controlled validation, and Admin-only archive confirmation on catalog/contact records. Its Sign out control ends the session through Django. For users with multiple business memberships, the header provides an active-business selector that reloads workspace data and filters navigation using the selected membership role; backend permissions remain authoritative.
 
 The backend is planned as a modular monolith: one Django application organized into business-focused modules. The browser communicates with the API; the backend enforces authorization and inventory rules and uses PostgreSQL for persistent data.
 
@@ -53,6 +53,7 @@ The backend is planned as a modular monolith: one Django application organized i
 - [Day 9 learning journal](docs/04-learning-journal/day-09.md)
 - [Day 10 learning journal](docs/04-learning-journal/day-10.md)
 - [Day 11 learning journal](docs/04-learning-journal/day-11.md)
+- [Day 12 learning journal](docs/04-learning-journal/day-12.md)
 
 ## Getting started
 
@@ -99,7 +100,7 @@ Set the database variables to match your local PostgreSQL configuration. `DEBUG`
 
 The `.env` file is ignored by Git. Keep real secrets and database passwords there locally or in deployment secret configuration, and never put them in `.env.example`.
 
-The custom `accounts.User` model is configured and included in the initial accounts migration. The existing local database was migrated before this change and still has the old schema; do not expect a regular `migrate` to convert it. To use the new model locally, point `DB_NAME` at a new empty PostgreSQL database and run `python manage.py migrate` from `backend`. The old database is left untouched. Persistent registration tests cover successful creation of the user, business, and initial Admin membership; password validation; duplicate usernames; missing fields; malformed email; and rejection of client-supplied business and role fields. The full backend test suite contains 102 tests, including a PostgreSQL-only concurrent-sale test and API documentation tests. Django and migration checks pass.
+The custom `accounts.User` model is configured and included in the initial accounts migration. The existing local database was migrated before this change and still has the old schema; do not expect a regular `migrate` to convert it. To use the new model locally, point `DB_NAME` at a new empty PostgreSQL database and run `python manage.py migrate` from `backend`. The old database is left untouched. Persistent registration tests cover successful creation of the user, business, and initial Admin membership; password validation; duplicate usernames; missing fields; malformed email; and rejection of client-supplied business and role fields. The full backend test suite contains 107 tests, including a PostgreSQL-only concurrent-sale test, analytics/CSV export tests, and API documentation tests. Django and migration checks pass.
 
 ### Register a business owner
 

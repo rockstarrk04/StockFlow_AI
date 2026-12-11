@@ -234,6 +234,18 @@ X-CSRFToken: {{csrf_token}}
 
 Expected success: `201 Created` with the transaction and line-item details. A purchase increases stock; a sale decreases stock. Both save the transaction, line items, stock changes, and stock movements atomically. Submitted line-item cost/price values are stored as historical snapshots.
 
+## Analytics, reports, and CSV exports (Admin only)
+
+All paths below require an authenticated **Admin** membership (`IsBusinessAdmin`); Staff members and non-members receive `403 Forbidden`.
+
+| Method | Path | Purpose | Query parameters |
+| --- | --- | --- | --- |
+| `GET` | `/api/businesses/{{business_id}}/analytics/dashboard/` | Dashboard KPIs, chart series, top sellers, and low-stock items | Optional `start_date` and `end_date` (`YYYY-MM-DD`). |
+| `GET` | `/api/businesses/{{business_id}}/analytics/inventory-report/` | Active product inventory and cost/retail valuation report | Optional `low_stock_only` (`true` or `false`). |
+| `GET` | `/api/businesses/{{business_id}}/analytics/inventory-report/export/` | Download inventory report as CSV | Optional `low_stock_only` (`true` or `false`). |
+| `GET` | `/api/businesses/{{business_id}}/analytics/sales-report/` | Period sales totals, product breakdown, and sale rows | Optional `start_date` and `end_date` (`YYYY-MM-DD`). |
+| `GET` | `/api/businesses/{{business_id}}/analytics/sales-report/export/` | Download sales report as CSV | Optional `start_date` and `end_date` (`YYYY-MM-DD`). |
+
 ## API schema and interactive documentation
 
 | Method | Path | Purpose |
@@ -243,4 +255,4 @@ Expected success: `201 Created` with the transaction and line-item details. A pu
 
 ## Not currently available
 
-The following are requirements or future work, not implemented API routes: transaction correction or cancellation, stock-movement history, dashboards, reports, CSV export, business-member management, and business settings. The Django admin site at `/admin/` is separate from the documented application API.
+The following are requirements or future work, not implemented API routes: transaction correction or cancellation, stock-movement history, business-member management, and business settings. The Django admin site at `/admin/` is separate from the documented application API.
