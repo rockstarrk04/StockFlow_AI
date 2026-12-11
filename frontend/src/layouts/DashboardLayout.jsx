@@ -5,6 +5,10 @@ import Navigation from '../components/Navigation.jsx'
 
 const dashboardLinks = [
   { to: '/dashboard', label: 'Overview', roles: ['admin', 'staff'] },
+  { to: '/products', label: 'Products', roles: ['admin', 'staff'] },
+  { to: '/categories', label: 'Categories', roles: ['admin', 'staff'] },
+  { to: '/suppliers', label: 'Suppliers', roles: ['admin', 'staff'] },
+  { to: '/customers', label: 'Customers', roles: ['admin', 'staff'] },
 ]
 
 export default function DashboardLayout() {
@@ -85,7 +89,7 @@ export default function DashboardLayout() {
           />
         </aside>
         <main className="dashboard-main">
-          <Outlet />
+          <Outlet key={activeBusinessId ?? 'no-business'} />
         </main>
       </div>
     </div>

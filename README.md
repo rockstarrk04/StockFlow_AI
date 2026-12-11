@@ -27,11 +27,11 @@ Demand forecasting and the read-only AI business assistant are later features. A
 - **Backend:** Django and Django REST Framework
 - **Database:** PostgreSQL
 
-The frontend source is organized under `frontend/src/`: `app/` owns routing, `pages/` holds screens, `layouts/` provides shared page shells, `components/` contains reusable UI, and `services/` contains API request helpers.
+The frontend source is organized under `frontend/src/`: `app/` owns routing and auth state, `pages/` holds screens, `layouts/` provides shared page shells, `components/` contains reusable UI, `services/` contains API request helpers, and `utils/` holds form validation helpers.
 
 Login and registration pages use the existing session-based account API and have responsive form layouts.
 
-The dashboard has a responsive shell and an empty state; it does not display invented metrics while dashboard data is unavailable from the backend. Its route requires a verified session, and its Sign out control ends that session through Django. For users with multiple business memberships, the dashboard provides an active-business selector and filters navigation using the selected membership role; backend permissions remain authoritative. Role-specific frontend destinations will be added with their pages.
+The protected workspace includes a responsive shell, an overview empty state (until a backend summary endpoint exists), and connected screens for Products (`/products`, `/products/new`, `/products/:productId/edit`), Categories (`/categories`), Suppliers (`/suppliers`), and Customers (`/customers`) with search, filtering, pagination, controlled validation, and Admin-only archive confirmation. Its Sign out control ends the session through Django. For users with multiple business memberships, the header provides an active-business selector that reloads workspace data and filters navigation using the selected membership role; backend permissions remain authoritative.
 
 The backend is planned as a modular monolith: one Django application organized into business-focused modules. The browser communicates with the API; the backend enforces authorization and inventory rules and uses PostgreSQL for persistent data.
 
@@ -50,6 +50,8 @@ The backend is planned as a modular monolith: one Django application organized i
 - [Day 6 learning journal](docs/04-learning-journal/day-06.md)
 - [Day 7 learning journal and API documentation](docs/04-learning-journal/day-07.md)
 - [Day 8 learning journal](docs/04-learning-journal/day-08.md)
+- [Day 9 learning journal](docs/04-learning-journal/day-09.md)
+- [Day 10 learning journal](docs/04-learning-journal/day-10.md)
 
 ## Getting started
 
@@ -96,7 +98,7 @@ Set the database variables to match your local PostgreSQL configuration. `DEBUG`
 
 The `.env` file is ignored by Git. Keep real secrets and database passwords there locally or in deployment secret configuration, and never put them in `.env.example`.
 
-The custom `accounts.User` model is configured and included in the initial accounts migration. The existing local database was migrated before this change and still has the old schema; do not expect a regular `migrate` to convert it. To use the new model locally, point `DB_NAME` at a new empty PostgreSQL database and run `python manage.py migrate` from `backend`. The old database is left untouched. Persistent registration tests cover successful creation of the user, business, and initial Admin membership; password validation; duplicate usernames; missing fields; malformed email; and rejection of client-supplied business and role fields. The full backend test suite contains 91 tests, including a PostgreSQL-only concurrent-sale test and API documentation tests; an SQLite run passed 90 tests and skipped the PostgreSQL-only test. Django and migration checks pass.
+The custom `accounts.User` model is configured and included in the initial accounts migration. The existing local database was migrated before this change and still has the old schema; do not expect a regular `migrate` to convert it. To use the new model locally, point `DB_NAME` at a new empty PostgreSQL database and run `python manage.py migrate` from `backend`. The old database is left untouched. Persistent registration tests cover successful creation of the user, business, and initial Admin membership; password validation; duplicate usernames; missing fields; malformed email; and rejection of client-supplied business and role fields. The full backend test suite contains 98 tests, including a PostgreSQL-only concurrent-sale test and API documentation tests. Django and migration checks pass.
 
 ### Register a business owner
 

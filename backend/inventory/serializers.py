@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from decimal import Decimal
 
 from rest_framework import serializers
@@ -17,15 +18,16 @@ class BusinessScopedModelSerializer(serializers.ModelSerializer):
         return business
 
     def to_internal_value(self, data):
-        writable_fields = {
-            name for name, field in self.fields.items() if not field.read_only
-        }
-        unexpected_fields = set(data) - writable_fields
-        if unexpected_fields:
-            raise serializers.ValidationError({
-                field: ['This field is not allowed.']
-                for field in sorted(unexpected_fields)
-            })
+        if isinstance(data, Mapping):
+            writable_fields = {
+                name for name, field in self.fields.items() if not field.read_only
+            }
+            unexpected_fields = set(data) - writable_fields
+            if unexpected_fields:
+                raise serializers.ValidationError({
+                    field: ['This field is not allowed.']
+                    for field in sorted(unexpected_fields)
+                })
         return super().to_internal_value(data)
 
     def validate(self, attrs):
@@ -74,6 +76,12 @@ class ProductSerializer(BusinessScopedModelSerializer):
         min_value=Decimal('0.00'),
         required=False,
     )
+    reorder_level = serializers.DecimalField(
+        max_digits=14,
+        decimal_places=3,
+        min_value=Decimal('0.000'),
+        required=False,
+    )
 
     class Meta:
         model = Product
@@ -112,4 +120,26 @@ class ProductSerializer(BusinessScopedModelSerializer):
             raise serializers.ValidationError({
                 'category': 'The category must belong to the authorized business.'
             })
+        if (
+            'category' in attrs
+            and category is not None
+            and category.is_archived
+            and (
+                self.instance is None
+                or self.instance.category_id != category.pk
+            )
+        ):
+            raise serializers.ValidationError({
+                'category': 'The category must be active.'
+            })
+
+        sku = attrs.get('sku', self.instance.sku if self.instance is not None else None)
+        if sku is not None:
+            duplicate_sku_qs = Product.objects.filter(business=business, sku=sku)
+            if self.instance is not None:
+                duplicate_sku_qs = duplicate_sku_qs.exclude(pk=self.instance.pk)
+            if duplicate_sku_qs.exists():
+                raise serializers.ValidationError({
+                    'sku': 'A product with this SKU already exists in this business.'
+                })
         return attrs

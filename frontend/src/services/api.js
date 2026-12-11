@@ -1,4 +1,4 @@
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(
+const API_BASE_URL = (import.meta.env?.VITE_API_BASE_URL || '/api').replace(
   /\/+$/,
   '',
 )
@@ -32,6 +32,23 @@ export function getApiFieldError(error, field) {
     return fieldError.filter((message) => typeof message === 'string').join(' ')
   }
   return ''
+}
+
+export function getApiErrorMessage(
+  error,
+  fallback = 'Something went wrong. Please try again.',
+) {
+  if (error instanceof ApiError) {
+    const nonFieldError = getApiFieldError(error, 'non_field_errors')
+    if (nonFieldError) {
+      return nonFieldError
+    }
+    return error.message || fallback
+  }
+  if (error instanceof Error && error.message) {
+    return error.message
+  }
+  return fallback
 }
 
 export async function apiRequest(path, options = {}) {

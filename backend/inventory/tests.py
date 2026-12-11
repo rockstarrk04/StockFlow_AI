@@ -122,6 +122,44 @@ class InventorySerializerTests(TestCase):
         self.assertFalse(serializer.is_valid())
         self.assertIn('business', serializer.errors)
 
+    def test_product_serializer_rejects_negative_reorder_level(self):
+        serializer = ProductSerializer(
+            data=self.product_data(reorder_level='-0.001'),
+            context={'business': self.business},
+        )
+
+        self.assertFalse(serializer.is_valid())
+        self.assertIn('reorder_level', serializer.errors)
+
+    def test_product_serializer_rejects_archived_category_assignment(self):
+        archived_category = Category.objects.create(
+            business=self.business,
+            name='Archived Category',
+            is_archived=True,
+        )
+        serializer = ProductSerializer(
+            data=self.product_data(category=archived_category.pk),
+            context={'business': self.business},
+        )
+
+        self.assertFalse(serializer.is_valid())
+        self.assertIn('category', serializer.errors)
+
+        product = Product.objects.create(
+            business=self.business,
+            category=archived_category,
+            name='Legacy Product',
+            sku='LEGACY-1',
+        )
+        update_serializer = ProductSerializer(
+            product,
+            data={'name': 'Renamed Legacy Product'},
+            partial=True,
+            context={'business': self.business},
+        )
+
+        self.assertTrue(update_serializer.is_valid(), update_serializer.errors)
+
 
 class InventoryViewSetTests(APITestCase):
     def setUp(self):
@@ -517,3 +555,55 @@ class InventoryViewSetTests(APITestCase):
         self.assertEqual(admin_response.status_code, status.HTTP_204_NO_CONTENT)
         self.product.refresh_from_db()
         self.assertTrue(self.product.is_archived)
+
+    def test_product_api_rejects_duplicate_sku_within_same_business(self):
+        duplicate_response = self.client.post(
+            self.product_url,
+            {
+                'name': 'Duplicate Milk',
+                'sku': 'MILK-01',
+            },
+            format='json',
+        )
+        same_sku_update_response = self.client.patch(
+            reverse(
+                'business-product-detail',
+                kwargs={
+                    'business_id': self.business.pk,
+                    'pk': self.product.pk,
+                },
+            ),
+            {'sku': 'MILK-01', 'name': 'Fresh Milk'},
+            format='json',
+        )
+        cross_business_response = self.client.post(
+            self.product_url,
+            {
+                'name': 'Matching Other SKU',
+                'sku': 'OTHER-MILK',
+            },
+            format='json',
+        )
+
+        self.assertEqual(
+            duplicate_response.status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+        self.assertIn('sku', duplicate_response.data)
+        self.assertEqual(
+            same_sku_update_response.status_code,
+            status.HTTP_200_OK,
+        )
+        self.assertEqual(
+            cross_business_response.status_code,
+            status.HTTP_201_CREATED,
+        )
+
+    def test_category_api_rejects_non_object_json_payload(self):
+        response = self.client.post(
+            self.category_url,
+            ['not-an-object'],
+            format='json',
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)

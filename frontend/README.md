@@ -5,13 +5,14 @@ The frontend is a React application built with Vite. React Router handles client
 ```text
 src/
   app/         route definitions and shared authentication state
-  pages/       login, registration, and dashboard screens
+  pages/       login, registration, dashboard, and inventory/contact screens
   layouts/     shared authentication and dashboard shells
-  components/  reusable form and navigation UI
-  services/    shared API request and account helpers
+  components/  reusable form, dialog, pagination, and navigation UI
+  services/    shared API request, auth, inventory, and contact helpers
+  utils/       client-side form validation and payload builders
 ```
 
-The root path redirects to `/login`. Login and registration submit to the existing Django account API. Login first requests a CSRF token, then creates a Django session; successful registration returns to the Login page because registration does not sign in automatically. `/dashboard` has a responsive header/sidebar shell and an empty state; it shows no business metrics because the backend summary API is not implemented. The dashboard is protected and redirects signed-out visitors to Login. When a user has multiple memberships, the dashboard lets them select the active business; navigation items are filtered using that membership's role. Currently only the shared Overview destination exists, so role-specific links are deferred until their frontend pages are implemented. The selected business resets to the first membership after a refresh. Unknown paths show a not-found page.
+The root path redirects to `/login`. Login and registration submit to the existing Django account API. Login first requests a CSRF token, then creates a Django session; successful registration returns to the Login page because registration does not sign in automatically. `/dashboard` has a responsive header/sidebar shell and an empty state; it shows no business metrics because the backend summary API is not implemented. Protected workspace routes also include `/products`, `/products/new`, `/products/:productId/edit`, `/categories`, `/suppliers`, and `/customers`, connected to the business-scoped Django endpoints with controlled forms, search/filtering, pagination, read-only stock display, and Admin-only archive confirmation. When a user has multiple memberships, the dashboard lets them select the active business; navigation items are filtered using that membership's role and workspace state resets for the selected business. The selected business resets to the first membership after a refresh. Unknown paths show a not-found page.
 
 ## Requirements
 
@@ -49,6 +50,6 @@ npm.cmd run lint
 npm.cmd test
 ```
 
-`npm.cmd test` checks that shared and role-restricted navigation entries are filtered correctly for Admin and Staff. On `/dashboard`, also check the sidebar and empty state at desktop and mobile widths. The dashboard should not show metrics until a backend summary API is available.
+`npm.cmd test` runs the Node unit tests covering role-based navigation filtering, business-resource query/CSRF helpers, and client-side form validation/payload helpers. On `/dashboard` and the inventory/contact pages, also check the sidebar, tables, and forms at desktop and mobile widths. The dashboard should not show metrics until a backend summary API is available.
 
 The Login and Register forms have been checked at 1280px, 375px, and 320px widths; each form card fits the viewport without horizontal overflow.

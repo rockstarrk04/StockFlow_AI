@@ -3,9 +3,14 @@ import { useAuth } from './useAuth.js'
 import ProtectedRoute from './ProtectedRoute.jsx'
 import DashboardLayout from '../layouts/DashboardLayout.jsx'
 import AuthLayout from '../layouts/AuthLayout.jsx'
+import CategoriesPage from '../pages/CategoriesPage.jsx'
+import CustomersPage from '../pages/CustomersPage.jsx'
 import DashboardPage from '../pages/DashboardPage.jsx'
 import LoginPage from '../pages/LoginPage.jsx'
+import ProductFormPage from '../pages/ProductFormPage.jsx'
+import ProductsPage from '../pages/ProductsPage.jsx'
 import RegisterPage from '../pages/RegisterPage.jsx'
+import SuppliersPage from '../pages/SuppliersPage.jsx'
 
 function NotFoundPage() {
   return (
@@ -37,6 +42,12 @@ export default function App() {
         <Route element={<ProtectedRoute />}>
           <Route element={<DashboardLayout />}>
             <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/products" element={<ProductsPage />} />
+            <Route path="/products/new" element={<ProductFormPage />} />
+            <Route path="/products/:productId/edit" element={<ProductFormPage />} />
+            <Route path="/categories" element={<CategoriesPage />} />
+            <Route path="/suppliers" element={<SuppliersPage />} />
+            <Route path="/customers" element={<CustomersPage />} />
           </Route>
         </Route>
         <Route path="*" element={<NotFoundPage />} />
